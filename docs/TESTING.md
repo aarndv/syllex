@@ -58,6 +58,8 @@ Run on Fedora KDE and Windows 11 for:
 - Native dialogs
 - WebKitGTK versus WebView2 rendering
 - File watching
+
+For M7 on each desktop webview, open a PDF, a cached presentation, and a Markdown module. Open Notes and check both panes at 800×600 in light and dark themes; switch through document-only, note-only, formatted, and raw modes while preserving the reader page, zoom, and note scroll. Edit headings, lists, and links, restart, and confirm saved content. Change a note file outside Syllex while editing and verify that the conflict keeps both versions available. Rename a module, find its note in Unlinked Notes, relink it, and repeat after copying the vault between Fedora and Windows. Confirm that the original course files never change.
 - Reload notice for an externally changed open document
 - Keyboard shortcuts
 - System file opening

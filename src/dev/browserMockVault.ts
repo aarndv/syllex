@@ -87,6 +87,11 @@ const scan: VaultScanResult = {
 
 export function installBrowserMockVault() {
   const readingProgress = new Map<string, number>();
+  const notes = new Map<string, { id: string; module: string; content: string; revision: string }>();
+  try {
+    for (const note of JSON.parse(localStorage.getItem("syllex_demo_notes") || "[]")) notes.set(note.module, note);
+  } catch { /* Ignore malformed demo notes. */ }
+  const keepNotes = () => localStorage.setItem("syllex_demo_notes", JSON.stringify([...notes.values()]));
   let savedFolderOrders: Record<string, string[]> = {};
   try {
     savedFolderOrders = JSON.parse(localStorage.getItem("syllex_demo_folder_orders") || "{}");
@@ -122,6 +127,21 @@ export function installBrowserMockVault() {
           case "save_reading_progress":
             readingProgress.set(path, Number(args.page) || 1);
             return null;
+          case "open_companion_note": {
+            const module = String(args.module ?? "");
+            if (!documents.has(module)) throw new Error("Demo module not found");
+            let note = notes.get(module);
+            if (!note) { note = { id: module, module, content: "", revision: "0" }; notes.set(module, note); keepNotes(); }
+            return { ...note };
+          }
+          case "save_companion_note": {
+            const note = [...notes.values()].find((item) => item.id === args.id);
+            if (!note || note.revision !== args.expectedRevision) throw new Error("CONFLICT: Demo note changed");
+            note.content = String(args.content ?? ""); note.revision = String(Number(note.revision) + 1); keepNotes();
+            return note.revision;
+          }
+          case "list_unlinked_notes": return [];
+          case "save_companion_recovery": return "Browser demo recovery copy";
           case "list_highlights":
             return [];
           case "save_highlight":

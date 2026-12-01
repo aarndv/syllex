@@ -6,6 +6,7 @@ import { FileTree } from "./components/FileTree";
 import { BookshelfView } from "./components/BookshelfView";
 import { PdfViewer } from "./components/PdfViewer";
 import { MarkdownViewer } from "./components/MarkdownViewer";
+import { UnlinkedNotes } from "./components/UnlinkedNotes";
 import { MultiDocumentWorkspace } from "./components/MultiDocumentWorkspace";
 import { DashboardHeader } from "./components/DashboardHeader";
 import { VaultManagerModal } from "./components/VaultManagerModal";
@@ -53,6 +54,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [scanResult, setScanResult] = useState<VaultScanResult | null>(null);
   const [activeNode, setActiveNode] = useState<VaultNode | null>(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [unlinkedNotesOpen, setUnlinkedNotesOpen] = useState(false);
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState>(EMPTY_WORKSPACE);
   const [workspaceCompactMode, setWorkspaceCompactMode] = useState(true);
   const [loading, setLoading] = useState<boolean>(false);
@@ -490,6 +492,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           onClose={() => setIsSettingsOpen(false)}
         />
       )}
+      {unlinkedNotesOpen && scanResult && <UnlinkedNotes nodes={scanResult.root_nodes} onClose={() => setUnlinkedNotesOpen(false)} />}
 
       {isVaultManagerOpen && (
         <VaultManagerModal
@@ -502,7 +505,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File === "Md" && (
-        <MarkdownViewer node={activeNode} onClose={() => setActiveNode(null)} />
+        <MarkdownViewer node={activeNode} vaultRoot={vaultPath} onClose={() => setActiveNode(null)} />
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File !== "Md" && (
@@ -715,6 +718,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                     <RefreshIcon size={16} />
                   </button>
                 )}
+
+                {vaultPath && scanResult && <button type="button" className="icon-btn secondary-icon-btn" title="Unlinked Notes" aria-label="Unlinked Notes"
+                  onClick={() => setUnlinkedNotesOpen(true)}><FileIcon size={16} /></button>}
 
                 {vaultPath && (
                   <button

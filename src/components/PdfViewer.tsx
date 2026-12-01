@@ -31,6 +31,7 @@ import { HIGHLIGHT_COLORS } from "../types/highlight";
 import type { Highlight, HighlightColor, HighlightFocus, HighlightRect } from "../types/highlight";
 import { toUserFacingError } from "../utils/userFacingError";
 import { OpenOriginalButton } from "./OpenOriginalButton";
+import { CompanionNote } from "./CompanionNote";
 import "./PdfViewer.css";
 
 interface PdfViewerProps {
@@ -116,6 +117,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   onOpenWorkspace,
   onClose,
 }) => {
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">("both");
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(true);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const toolsPanelId = useId();
@@ -693,6 +696,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   // Global keyboard shortcuts within viewer
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.target instanceof HTMLElement && e.target.closest(".companion-note-panel")) return;
       const isCtrlOrMeta = e.ctrlKey || e.metaKey;
 
       // Handle Ctrl + (+/=), Ctrl + (-/_), Ctrl + 0 (Fit Width)
@@ -864,7 +868,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         )}
       </aside>
 
-      <div className="pdf-main-area">
+      <div className={`pdf-main-area note-layout-${notesOpen ? noteLayout : "document"}`}>
         <header className="pdf-viewer-toolbar">
           <div className="toolbar-left">
             {!isDrawerOpen && (
@@ -884,6 +888,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               Workspace
             </button>
             <OpenOriginalButton relativePath={node.relative_path} />
+            <button type="button" className="toolbar-btn" onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}>Notes</button>
             <span className="doc-title" title={node.name}>{node.name}</span>
             {settings.showReadingFilterIndicator && (
               <button
@@ -1187,8 +1192,17 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           </div>
         )}
 
+        {notesOpen && <nav className="companion-layout-controls" aria-label="Reader layout">
+          {(["both", "document", "note"] as const).map((layout) => <button key={layout} type="button"
+            aria-pressed={noteLayout === layout} onClick={() => setNoteLayout(layout)}>
+            {layout === "both" ? "Document + Note" : layout === "document" ? "Document only" : "Note only"}
+          </button>)}
+          <button type="button" onClick={() => { setNotesOpen(false); setNoteLayout("both"); }}>Close notes</button>
+        </nav>}
+        <div className="companion-reader-content">
         <main
           ref={readingAreaRef}
+          aria-label="Document reader"
           className={`pdf-viewer-body ${!loading && !error && pdfDoc ? "has-document" : ""}`}
         >
           {filterToast && (
@@ -1270,6 +1284,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </>
           )}
         </main>
+        {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} />}
+        </div>
       </div>
     </div>
   );

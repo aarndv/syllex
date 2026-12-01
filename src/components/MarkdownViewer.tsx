@@ -5,15 +5,18 @@ import remarkGfm from "remark-gfm";
 import type { VaultNode } from "../types/vault";
 import { OpenOriginalButton } from "./OpenOriginalButton";
 import { markdownComponents } from "../utils/markdownComponents";
+import { CompanionNote } from "./CompanionNote";
 import "./MarkdownViewer.css";
 
 interface MarkdownModule { content: string }
 
-export function MarkdownViewer({ node, onClose }: { node: VaultNode; onClose: () => void }) {
+export function MarkdownViewer({ node, vaultRoot, onClose }: { node: VaultNode; vaultRoot: string; onClose: () => void }) {
   const [content, setContent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">("both");
 
   useEffect(() => {
     let active = true;
@@ -29,13 +32,20 @@ export function MarkdownViewer({ node, onClose }: { node: VaultNode; onClose: ()
     return () => { active = false; };
   }, [node.relative_path, revision]);
 
-  return <div className="pdf-viewer-overlay markdown-reader">
+  return <div className={`pdf-viewer-overlay markdown-reader note-layout-${notesOpen ? noteLayout : "document"}`}>
     <header className="markdown-reader-toolbar">
       <button type="button" className="toolbar-btn" onClick={onClose}>Back to library</button>
       <strong title={node.name}>{node.name}</strong>
       <OpenOriginalButton relativePath={node.relative_path} />
+      <button type="button" className="toolbar-btn" onClick={() => { setNotesOpen(true); setNoteLayout("both"); }}>Notes</button>
     </header>
-    <main className="markdown-reader-scroll">
+    {notesOpen && <nav className="companion-layout-controls" aria-label="Reader layout">
+      {(["both", "document", "note"] as const).map((layout) => <button key={layout} type="button" aria-pressed={noteLayout === layout}
+        onClick={() => setNoteLayout(layout)}>{layout === "both" ? "Document + Note" : layout === "document" ? "Document only" : "Note only"}</button>)}
+      <button type="button" onClick={() => { setNotesOpen(false); setNoteLayout("both"); }}>Close notes</button>
+    </nav>}
+    <div className="companion-reader-content">
+    <main className="markdown-reader-scroll" aria-label="Markdown module reader">
       {loading && <p role="status">Loading Markdown module…</p>}
       {error && <div className="markdown-reader-state" role="alert">
         <p>{error}</p>
@@ -51,5 +61,7 @@ export function MarkdownViewer({ node, onClose }: { node: VaultNode; onClose: ()
         </div>
       )}
     </main>
+    {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} />}
+    </div>
   </div>;
 }
