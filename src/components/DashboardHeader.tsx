@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import type { AppSettings } from "./SettingsModal";
 import "./DashboardHeader.css";
 
 const MORNING_GREETINGS = [
@@ -48,8 +49,8 @@ function getRandomItem<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-export const DashboardHeader: React.FC = () => {
-  const { greeting, formattedDate } = useMemo(() => {
+export const DashboardHeader: React.FC<{ settings: AppSettings }> = ({ settings }) => {
+  const { greeting, formattedDate, yearProgress } = useMemo(() => {
     const now = new Date();
     const hour = now.getHours();
     const timeOfDay = getTimeOfDay(hour);
@@ -70,7 +71,11 @@ export const DashboardHeader: React.FC = () => {
         break;
     }
 
-    const greetingStr = getRandomItem(greetingsList);
+    const customGreetings = settings.customGreetings.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const greetingStr = getRandomItem(customGreetings.length ? customGreetings : greetingsList);
+    const yearStart = new Date(now.getFullYear(), 0, 1).getTime();
+    const nextYearStart = new Date(now.getFullYear() + 1, 0, 1).getTime();
+    const percent = (((now.getTime() - yearStart) / (nextYearStart - yearStart)) * 100).toFixed(1);
 
     const dateOptions: Intl.DateTimeFormatOptions = {
       weekday: "long",
@@ -82,8 +87,9 @@ export const DashboardHeader: React.FC = () => {
     return {
       greeting: greetingStr,
       formattedDate: dateStr,
+      yearProgress: (settings.yearProgressGreeting.trim() || "{percent}% of the year complete").replace(/\{percent\}/g, percent),
     };
-  }, []);
+  }, [settings.customGreetings, settings.yearProgressGreeting]);
 
   return (
     <div className="dashboard-header-card book-spine-header-card">
@@ -96,7 +102,8 @@ export const DashboardHeader: React.FC = () => {
         <div className="dashboard-badge-row">
           <span className="dashboard-date-text">{formattedDate}</span>
         </div>
-        <h2 className="dashboard-greeting-title">{greeting}</h2>
+        {settings.showGreetings && <h2 className="dashboard-greeting-title">{greeting}</h2>}
+        {settings.showYearProgressGreeting && <p className="dashboard-year-progress">{yearProgress}</p>}
       </div>
 
     </div>
