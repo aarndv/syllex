@@ -74,7 +74,7 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 
 ## M9 — Later vault archive and reading enhancements
 
-- [ ] Export a full-vault ZIP to a user-selected external location without changing course files; define guided restore and collision handling separately.
+- [x] Export a full-vault ZIP to a user-selected external location without changing course files; define guided restore and collision handling separately.
 - [x] Add portable page bookmarks with recovery for missing or changed modules (issue #25).
 - [x] Add plain-text comments to existing highlights in the full reader, with read-only display in the selected workspace pane (issue #57).
 - [x] Add companion-note page links after their requirements are settled.

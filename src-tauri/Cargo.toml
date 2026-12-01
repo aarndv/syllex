@@ -28,6 +28,8 @@ sha2 = "0.10"
 rusqlite = { version = "0.40.1", features = ["bundled"] }
 tempfile = "3.10"
 notify = "8"
+zip = { version = "2.4", default-features = false, features = ["deflate"] }
+cap-std = "3"
 
 [dev-dependencies]
 

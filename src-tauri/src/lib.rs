@@ -10,6 +10,7 @@ pub mod portable;
 pub mod ppt_converter;
 pub mod study;
 pub mod vault;
+pub mod vault_export;
 pub mod watcher;
 
 #[tauri::command]
@@ -386,6 +387,7 @@ fn bind_page_links(app: tauri::AppHandle, id: String, rebind_changed: bool) -> R
 pub fn run() {
     tauri::Builder::default()
         .manage(watcher::WatchState::default())
+        .manage(vault_export::ExportState::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
@@ -430,7 +432,9 @@ pub fn run() {
             open_unlinked_note,
             relink_companion_note,
             page_link_status,
-            bind_page_links
+            bind_page_links,
+            vault_export::export_vault_zip,
+            vault_export::cancel_vault_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
