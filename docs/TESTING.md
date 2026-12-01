@@ -30,7 +30,7 @@ M6 card and import checks run with `cargo test --lib cards`, `cargo test --lib c
 
 Issue #19 watcher checks run with `cargo test --lib watcher`. On each desktop, externally create, change, rename, and remove a module, then verify the library updates without losing the current reader view. Change an open document and use its Reload notice. Switch vaults and confirm the old vault no longer triggers refresh; verify manual Refresh remains available after a watcher failure.
 
-Issue #17 migration tests run with `cargo test study --lib` in `src-tauri`. They cover populated and missing legacy data, repeat-safe migration, copied-vault references, changed source fingerprints, and invalid portable paths.
+Issue #17 migration tests run with `cargo test study --lib` in `src-tauri`. They cover populated and missing legacy data, repeat-safe migration, copied-vault references, changed source fingerprints, invalid portable paths, and case-only collisions within and across portable highlight and library keys. The collision test confirms a conflicting record and both original modules remain unchanged; Windows vault-copy behavior still requires manual validation.
 
 ### Rust unit and integration tests
 
