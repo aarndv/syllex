@@ -13,7 +13,7 @@ This document distinguishes the current implementation from the approved persona
 | Hidden items and display-name overrides | Platform app-data SQLite (`metadata.sqlite3`) | Versioned portable files in the managed vault-root directory |
 | Bookshelf folder order | Versioned `.syllex/folder-order.json` (or a marked `.syllex-N` directory if the name is occupied) | Portable vault data |
 | Flashcard decks and cards | Versioned `records/cards.json` in the managed vault-root directory | Versioned portable files in the managed vault-root directory |
-| Companion notes | Not implemented | One Markdown file per module in the managed vault-root directory |
+| Companion notes | Managed vault directory | `notes/<id>.md` plus versioned `records/notes.json` identity index; recovery copies under `notes/recovery/` |
 | Converted presentations and thumbnails | Application cache | Application cache; disposable and never transferred as study data |
 
 The managed directory uses `.syllex` when that name is free or already identifiable as Syllex-owned. An unrelated collision must be left untouched and a discoverable alternate chosen. Schemas and migration rules for the remaining portable records are M6 design work. Do not put a live SQLite database in the vault or treat copied portable files as trusted. Manual copying of the vault is the supported first-release transfer path.

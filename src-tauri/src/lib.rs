@@ -3,6 +3,7 @@ pub mod cards;
 pub mod folder_order;
 pub mod highlights;
 pub mod metadata;
+pub mod notes;
 pub mod original;
 pub mod portable;
 pub mod ppt_converter;
@@ -247,6 +248,61 @@ fn read_markdown_module(
     original::read_markdown(std::path::Path::new(&root), &relative_path)
 }
 
+fn note_root(app: &tauri::AppHandle) -> Result<String, String> {
+    metadata::selected_vault(app)?.ok_or_else(|| "No vault is selected".to_string())
+}
+
+#[tauri::command]
+fn open_companion_note(
+    app: tauri::AppHandle,
+    module: String,
+) -> Result<notes::CompanionNote, String> {
+    notes::open(std::path::Path::new(&note_root(&app)?), &module)
+}
+
+#[tauri::command]
+fn save_companion_note(
+    app: tauri::AppHandle,
+    id: String,
+    content: String,
+    expected_revision: String,
+) -> Result<String, String> {
+    notes::save(
+        std::path::Path::new(&note_root(&app)?),
+        &id,
+        &content,
+        &expected_revision,
+    )
+}
+
+#[tauri::command]
+fn save_companion_recovery(
+    app: tauri::AppHandle,
+    id: String,
+    content: String,
+) -> Result<String, String> {
+    notes::save_recovery(std::path::Path::new(&note_root(&app)?), &id, &content)
+}
+
+#[tauri::command]
+fn list_unlinked_notes(app: tauri::AppHandle) -> Result<Vec<notes::UnlinkedNote>, String> {
+    notes::unlinked(std::path::Path::new(&note_root(&app)?))
+}
+
+#[tauri::command]
+fn open_unlinked_note(app: tauri::AppHandle, id: String) -> Result<notes::CompanionNote, String> {
+    notes::open_unlinked(std::path::Path::new(&note_root(&app)?), &id)
+}
+
+#[tauri::command]
+fn relink_companion_note(
+    app: tauri::AppHandle,
+    id: String,
+    module: String,
+) -> Result<notes::CompanionNote, String> {
+    notes::relink(std::path::Path::new(&note_root(&app)?), &id, &module)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -279,7 +335,13 @@ pub fn run() {
             check_libreoffice_installed,
             convert_ppt_to_pdf,
             open_original,
-            read_markdown_module
+            read_markdown_module,
+            open_companion_note,
+            save_companion_note,
+            save_companion_recovery,
+            list_unlinked_notes,
+            open_unlinked_note,
+            relink_companion_note
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

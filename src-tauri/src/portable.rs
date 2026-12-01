@@ -30,6 +30,7 @@ struct Record {
 pub enum RecordKind {
     Cards,
     Study,
+    Notes,
 }
 
 impl RecordKind {
@@ -37,6 +38,7 @@ impl RecordKind {
         match self {
             Self::Cards => "cards.json",
             Self::Study => "study.json",
+            Self::Notes => "notes.json",
         }
     }
 }
