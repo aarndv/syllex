@@ -281,13 +281,21 @@ fn decode(value: serde_json::Value) -> Result<StudyData, String> {
                 return Err("Portable highlight IDs are duplicated".into());
             }
         }
-        paths.insert(path.to_lowercase(), path.clone());
+        if let Some(existing) = paths.insert(path.to_lowercase(), path.clone()) {
+            if existing != *path {
+                return Err(
+                    "Portable module paths collide by case; study data was preserved".into(),
+                );
+            }
+        }
     }
     for (path, entry) in &data.library {
         portable::validate_module_identity(path)?;
         if let Some(existing) = paths.insert(path.to_lowercase(), path.clone()) {
             if existing != *path {
-                return Err("Portable module paths collide by case".into());
+                return Err(
+                    "Portable module paths collide by case; study data was preserved".into(),
+                );
             }
         }
         if entry.display_name.as_ref().is_some_and(|name| {
@@ -505,6 +513,82 @@ mod tests {
     fn invalid_portable_reference_is_rejected_before_use() {
         let bad = serde_json::json!({"highlights": {}, "library": {"../outside.pdf": {"display_name": "Bad", "hidden": true, "is_folder": false, "sha256": "0".repeat(64)}}});
         assert!(decode(bad).is_err());
+    }
+
+    #[test]
+    fn case_collisions_in_study_keys_preserve_existing_data_and_modules() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["Lecture.pdf", "lecture.pdf"] {
+            std::fs::write(root.path().join(name), name.as_bytes()).unwrap();
+        }
+        let original_hashes: Vec<_> = ["Lecture.pdf", "lecture.pdf"]
+            .map(|name| hash_file(&root.path().join(name)).unwrap())
+            .into();
+        let highlight_set = HighlightSet {
+            sha256: original_hashes[0].clone(),
+            items: vec![Highlight {
+                id: "12345678".into(),
+                page_number: 1,
+                color: "gold".into(),
+                rects: vec![crate::highlights::HighlightRect {
+                    x: 0.1,
+                    y: 0.1,
+                    width: 0.2,
+                    height: 0.2,
+                }],
+            }],
+        };
+        let library_entry = LibraryEntry {
+            display_name: Some("Reading".into()),
+            hidden: false,
+            is_folder: false,
+            sha256: Some(original_hashes[1].clone()),
+        };
+        for (highlights, library) in [(2, 0), (1, 1), (0, 2)] {
+            let mut data = StudyData::default();
+            if highlights > 0 {
+                data.highlights
+                    .insert("Lecture.pdf".into(), highlight_set.clone());
+            }
+            if highlights > 1 {
+                data.highlights
+                    .insert("lecture.pdf".into(), highlight_set.clone());
+            }
+            if library > 0 {
+                data.library
+                    .insert("lecture.pdf".into(), library_entry.clone());
+            }
+            if library > 1 {
+                data.library
+                    .insert("Lecture.pdf".into(), library_entry.clone());
+            }
+            let value = serde_json::to_value(&data).unwrap();
+            let revision = crate::portable::read_record(root.path(), RecordKind::Study)
+                .unwrap()
+                .map(|(_, revision)| revision);
+            crate::portable::write_record(
+                root.path(),
+                RecordKind::Study,
+                &value,
+                revision.as_deref(),
+            )
+            .unwrap();
+            let record_path = crate::portable::ensure(root.path())
+                .unwrap()
+                .join("records/study.json");
+            let original_record = std::fs::read(&record_path).unwrap();
+            assert!(read(root.path()).unwrap_err().contains("collide by case"));
+            assert!(save(root.path(), &data, None)
+                .unwrap_err()
+                .contains("collide by case"));
+            assert_eq!(std::fs::read(&record_path).unwrap(), original_record);
+            for (name, hash) in ["Lecture.pdf", "lecture.pdf"]
+                .into_iter()
+                .zip(&original_hashes)
+            {
+                assert_eq!(hash_file(&root.path().join(name)).unwrap(), *hash);
+            }
+        }
     }
 
     #[test]
