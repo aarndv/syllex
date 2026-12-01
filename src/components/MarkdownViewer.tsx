@@ -1,3 +1,4 @@
+import { useErrorState } from "../utils/errorNotifications";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ReactMarkdown from "react-markdown";
@@ -11,7 +12,7 @@ interface MarkdownModule { content: string }
 
 export function MarkdownViewer({ node, onClose }: { node: VaultNode; onClose: () => void }) {
   const [content, setContent] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState();
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
 
@@ -37,8 +38,8 @@ export function MarkdownViewer({ node, onClose }: { node: VaultNode; onClose: ()
     </header>
     <main className="markdown-reader-scroll">
       {loading && <p role="status">Loading Markdown module…</p>}
-      {error && <div className="markdown-reader-state" role="alert">
-        <p>{error}</p>
+      {error && <div className="markdown-reader-state">
+        <p>Module unavailable.</p>
         <button type="button" className="toolbar-btn" onClick={() => setRevision((value) => value + 1)}>Retry</button>
         <OpenOriginalButton relativePath={node.relative_path} />
       </div>}

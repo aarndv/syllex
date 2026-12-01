@@ -1,3 +1,4 @@
+import { useErrorState } from "../utils/errorNotifications";
 import React, { useCallback, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
@@ -59,7 +60,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
   const [folderOrders, setFolderOrders] = useState<Record<string, string[]>>({});
   const [draggedFolder, setDraggedFolder] = useState<{ path: string; parent: string } | null>(null);
   const [dropTarget, setDropTarget] = useState<{ path: string; position: "before" | "after" } | null>(null);
-  const [orderError, setOrderError] = useState<string | null>(null);
+  const [, setOrderError] = useErrorState();
   const [savingOrder, setSavingOrder] = useState(false);
 
   useEffect(() => {
@@ -113,7 +114,6 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
 
   return (
     <div className="bookshelf-container">
-      {orderError && <p className="shelf-order-error" role="alert">{orderError}</p>}
       {fileNodes.length > 0 && (
         <ShelfSection
           title="General Modules Shelf"

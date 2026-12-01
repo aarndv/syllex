@@ -1,3 +1,4 @@
+import { useErrorState } from "./utils/errorNotifications";
 import { useState, useEffect, useMemo, useRef, type WheelEvent } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
@@ -58,7 +59,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState>(EMPTY_WORKSPACE);
   const [workspaceCompactMode, setWorkspaceCompactMode] = useState(true);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useErrorState();
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState<boolean>(false);
   const [isVaultManagerOpen, setIsVaultManagerOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
@@ -774,20 +775,6 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           ref={mainContentRef}
           className={`app-main-content ${isSidebarHidden ? "sidebar-collapsed" : ""}`}
         >
-          {error && (
-            <div className="error-banner" role="alert">
-              <p><strong>Error:</strong> {error}</p>
-              <button
-                type="button"
-                className="error-dismiss-btn"
-                onClick={() => setError(null)}
-                aria-label="Dismiss error"
-                title="Dismiss error"
-              >
-                <CloseIcon size={12} />
-              </button>
-            </div>
-          )}
           {changedFile && <div className="scan-warning file-changed-notice" role="status"><p>File changed outside Syllex: {changedFile}. The open reader stays as it is until you reload.</p><button type="button" onClick={() => { setReaderVersion((value) => value + 1); setChangedFile(null); if (vaultPath) void scanVault(vaultPath); }}>Reload file</button><button type="button" onClick={() => setChangedFile(null)}>Dismiss</button></div>}
 
           {!vaultPath && !loading && (

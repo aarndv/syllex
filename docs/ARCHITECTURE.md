@@ -114,3 +114,5 @@ The first personal release watches only the selected vault and refreshes the vis
 ## Error model
 
 Native commands should return structured, user-safe errors with a stable code and readable message. Internal causes may be logged only when they contain no document contents or unnecessary personal paths.
+
+Frontend errors appear in the fixed Syllex popup layer mounted by `ErrorPopupHost` in `src/main.tsx`. Components that need error state for retry or fallback controls should use `useErrorState()` from `src/utils/errorNotifications.ts`; it reports each nonempty message to the popup. Code without React state can call `reportError(message)` directly. The host also catches uncaught browser errors and unhandled promise rejections, while `AppErrorBoundary` catches React render errors. Keep recovery controls in their original view, but show the error text through this shared layer so messages do not resize the interface.
