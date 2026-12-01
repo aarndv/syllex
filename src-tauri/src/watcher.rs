@@ -30,6 +30,7 @@ fn collect_burst(
 }
 
 fn scoped_relative(root: &Path, path: &Path) -> Option<String> {
+    let canonical_root = root.canonicalize().ok()?;
     let relative = path.strip_prefix(root).ok()?;
     if relative.as_os_str().is_empty()
         || !relative
@@ -51,7 +52,7 @@ fn scoped_relative(root: &Path, path: &Path) -> Option<String> {
                 return None;
             }
         }
-        if !path.canonicalize().ok()?.starts_with(root) {
+        if !path.canonicalize().ok()?.starts_with(&canonical_root) {
             return None;
         }
     }

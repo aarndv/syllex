@@ -61,6 +61,7 @@ fn relative_existing(
     path: &Path,
     folder: Option<bool>,
 ) -> Result<(String, PathBuf), String> {
+    let relative_input = path.strip_prefix(root).ok().map(Path::to_path_buf);
     let root = root
         .canonicalize()
         .map_err(|_| "Selected vault is unavailable".to_string())?;
@@ -73,12 +74,14 @@ fn relative_existing(
             path.display()
         ));
     }
-    let relative_input = path.strip_prefix(&root).map_err(|_| {
-        format!(
-            "Referenced item is outside the selected vault: {}",
-            path.display()
-        )
-    })?;
+    let relative_input = relative_input
+        .or_else(|| path.strip_prefix(&root).ok().map(Path::to_path_buf))
+        .ok_or_else(|| {
+            format!(
+                "Referenced item is outside the selected vault: {}",
+                path.display()
+            )
+        })?;
     let mut current = root.clone();
     for part in relative_input.components() {
         current.push(part);
