@@ -141,6 +141,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       try {
         const parsed = JSON.parse(saved) as Partial<AppSettings> | null;
         const restored = { ...DEFAULT_SETTINGS, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+        if (restored.yearProgressGreeting === "{percent}% of the year complete — keep going!") {
+          restored.yearProgressGreeting = "";
+        }
         if (parsed?.pageSidebarLayoutVersion !== 2) {
           const previousWidth = parsed?.pageSidebarWidth;
           restored.pageSidebarWidth = previousWidth === 170 || previousWidth === 220
@@ -416,7 +419,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     const highlightColor = HIGHLIGHT_COLORS.find((color) => color.id === savedHighlightColor)?.id ?? "gold";
     setWorkspaceState((previous) => ({
       layout: splitPane(previous.layout, targetId ?? previous.selectedPaneId, id, side),
-      panes: { ...previous.panes, [id]: { id, node, page, zoom: 1, fitWidth: true, fitHeight: false, continuous: false,
+      panes: { ...previous.panes, [id]: { id, node, page, zoom: 1, fitWidth: false, fitHeight: true, continuous: false,
         viewMode: "original", highlightEnabled: false, erasingHighlights: false, highlightColor } },
       selectedPaneId: id,
     }));
@@ -762,7 +765,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
 
           {!vaultPath && !loading && (
             <>
-              <DashboardHeader />
+              <DashboardHeader settings={settings} />
               <div className="empty-state no-vault-empty-state">
                 <h2>No Vault Selected</h2>
                 <p>Create a new vault or select an existing local course folder to get started.</p>
@@ -787,7 +790,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                   <p><strong>Vault warnings:</strong> {scanResult.warnings.slice(0, 3).join("; ")}{scanResult.warnings.length > 3 ? `; and ${scanResult.warnings.length - 3} more` : ""}</p>
                 </div>
               )}
-              <DashboardHeader />
+              <DashboardHeader settings={settings} />
 
               <div className="view-mode-toolbar-blueprint">
                 <span className="tree-card-vault-path" title={scanResult.root_path}>

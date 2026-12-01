@@ -22,16 +22,18 @@ interface ReadingRulerSettingsProps {
 
 export function ReadingRulerSettings({ dragMode, onDragModeChange, height, onHeightChange, color, onColorChange, opacity, onOpacityChange }: ReadingRulerSettingsProps) {
   return <div className="reading-ruler-settings-content">
-    <label className="reading-ruler-mode">
-      <input type="checkbox" checked={dragMode} onChange={(event) => onDragModeChange(event.target.checked)} />
-      Drag to move ruler
-    </label>
+    <button type="button" className="reading-ruler-mode" aria-pressed={dragMode}
+      aria-label="Drag to move ruler" onClick={() => onDragModeChange(!dragMode)}>
+      <span>Drag to move ruler</span><span className="workspace-switch" aria-hidden="true"><span /></span>
+    </button>
     <label className="reading-ruler-height">Lower shade height: {height}px
       <input type="range" min="0" max="240" step="4" value={height}
+        style={{ ["--range-progress" as string]: `${(height / 240) * 100}%` }}
         onChange={(event) => onHeightChange(Number(event.target.value))} />
     </label>
     <label className="reading-ruler-opacity">Cover opacity: {opacity}%
       <input type="range" min="0" max="100" step="1" value={opacity}
+        style={{ ["--range-progress" as string]: `${opacity}%` }}
         onChange={(event) => onOpacityChange(Number(event.target.value))} />
     </label>
     <div className="reading-ruler-palette" role="group" aria-label="Reading ruler color">

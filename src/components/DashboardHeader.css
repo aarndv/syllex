@@ -103,6 +103,12 @@
   letter-spacing: -0.02em;
   line-height: 1.3;
 }
+.dashboard-year-progress {
+  margin: 0.25rem 0 0;
+  color: #e2f0d9;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
 
 /* Light Theme Botanical Parchment Blueprint Overrides */
 html[data-theme="light"] .dashboard-header-card.book-spine-header-card {
@@ -130,3 +136,4 @@ html[data-theme="light"] .dashboard-greeting-title {
   color: #143222;
   text-shadow: none;
 }
+html[data-theme="light"] .dashboard-year-progress { color: #365540; }

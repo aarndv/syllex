@@ -177,6 +177,8 @@ html[data-theme="light"] .settings-modal-card {
   font-size: 0.81rem;
 }
 .settings-modal-card .setting-text-input::placeholder { color: var(--settings-muted); opacity: 0.75; }
+.settings-modal-card .setting-greetings-textarea { min-height: 160px; resize: vertical; line-height: 1.5; }
+.settings-field-help { margin: 0; color: var(--settings-muted); font-size: 0.74rem; line-height: 1.45; }
 .settings-toggle-row {
   display: flex;
   align-items: flex-start;
@@ -193,7 +195,7 @@ html[data-theme="light"] .settings-modal-card {
 .settings-toggle-row span { display: flex; flex-direction: column; gap: 0.15rem; }
 .settings-toggle-row strong { font-size: 0.78rem; font-weight: 600; line-height: 1.35; }
 .settings-toggle-row small { color: var(--settings-muted); font-size: 0.72rem; line-height: 1.35; }
-.settings-modal-card :is(button, input, select):focus-visible {
+.settings-modal-card :is(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--app-focus-ring);
   outline-offset: 2px;
 }

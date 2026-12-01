@@ -56,6 +56,7 @@ export function MultiDocumentWorkspace({
   const [moveTarget, setMoveTarget] = useState("");
   const [moveSide, setMoveSide] = useState<WorkspaceSide>("right");
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number } | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
   const [highlightRevisions, setHighlightRevisions] = useState<Record<string, number>>({});
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -276,6 +277,7 @@ export function MultiDocumentWorkspace({
         started = true;
         setDraggedId(id);
       }
+      if (started) setDragPreview({ id, x: next.clientX, y: next.clientY });
     };
     const finish = (next: PointerEvent) => {
       if (next.pointerId !== pointerId) return;
@@ -289,6 +291,7 @@ export function MultiDocumentWorkspace({
         if (target && side && target !== id) arrange(id, target, side);
       }
       setDraggedId(null);
+      setDragPreview(null);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", finish);
@@ -383,7 +386,7 @@ export function MultiDocumentWorkspace({
                   aria-pressed={selectedPane.erasingHighlights}
                   onClick={() => updatePane(selectedPane.id, { erasingHighlights: true })}><CloseIcon size={15} /></button>
               </div>
-              <button type="button" className="workspace-highlight-icon-btn" aria-label="Done highlighting" title="Done"
+              <button type="button" className="workspace-highlight-icon-btn workspace-highlight-done" aria-label="Done highlighting" title="Done"
                 onClick={() => updatePane(selectedPane.id, { highlightEnabled: false, erasingHighlights: false })}><CheckIcon size={16} /></button>
             </div>}
           </div>
@@ -439,6 +442,11 @@ export function MultiDocumentWorkspace({
         <button type="button" className="workspace-toolbar-btn" onClick={() => setPickerOpen(true)}>Choose a module</button>
       </div>}
     </div>
+    {dragPreview && state.panes[dragPreview.id] && <div className="workspace-pane-drag-preview"
+      style={{ left: dragPreview.x, top: dragPreview.y }} aria-hidden="true">
+      <strong>{state.panes[dragPreview.id].node.name}</strong>
+      <div className="workspace-pane-drag-preview-page"><span>p{state.panes[dragPreview.id].page}</span></div>
+    </div>}
   </div>;
 }
 
