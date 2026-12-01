@@ -372,6 +372,16 @@ fn relink_companion_note(
     notes::relink(std::path::Path::new(&note_root(&app)?), &id, &module)
 }
 
+#[tauri::command]
+fn page_link_status(app: tauri::AppHandle, id: String) -> Result<notes::PageLinkStatus, String> {
+    notes::page_link_status(std::path::Path::new(&note_root(&app)?), &id)
+}
+
+#[tauri::command]
+fn bind_page_links(app: tauri::AppHandle, id: String, rebind_changed: bool) -> Result<(), String> {
+    notes::bind_page_links(std::path::Path::new(&note_root(&app)?), &id, rebind_changed)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -418,7 +428,9 @@ pub fn run() {
             save_companion_recovery,
             list_unlinked_notes,
             open_unlinked_note,
-            relink_companion_note
+            relink_companion_note,
+            page_link_status,
+            bind_page_links
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

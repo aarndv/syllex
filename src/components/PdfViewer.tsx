@@ -147,6 +147,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   const [isResizing, setIsResizing] = useState<boolean>(false);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
+  const [sourceReloadVersion, setSourceReloadVersion] = useState(0);
   const [currentPage, setCurrentPage] = useState<number>(initialPage || 1);
   const [zoom, setZoom] = useState<number>(1.0);
   const [isFitWidth, setIsFitWidth] = useState<boolean>(false);
@@ -579,7 +580,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         void loadingTask.destroy();
       }
     };
-  }, [vaultRoot, node.relative_path]);
+  }, [vaultRoot, node.relative_path, sourceReloadVersion]);
 
   // Compute search matches
   const searchMatches = useMemo<PdfSearchMatch[]>(() => {
@@ -1455,7 +1456,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </>
           )}
         </main>
-        {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} />}
+        {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} currentPage={!loading && pdfDoc ? currentPage : undefined}
+          onNavigatePage={(page) => {
+            if (loading || !pdfDoc) return "The document is still loading. Try the link again when it is ready.";
+            if (page < 1 || page > numPages) return `Page ${page} is outside this document (1–${numPages}). The link was not changed.`;
+            setCurrentPage(page);
+            if (noteLayout === "note") setNoteLayout("both");
+            return null;
+          }}
+          onReloadSource={() => setSourceReloadVersion((value) => value + 1)} />}
         </div>
       </div>
     </div>

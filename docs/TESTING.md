@@ -67,6 +67,8 @@ Run on Fedora KDE and Windows 11 for:
 - File watching
 
 For M7 on each desktop webview, open a PDF, a cached presentation, and a Markdown module. Open Notes and check both panes at 800×600 in light and dark themes; switch through document-only, note-only, formatted, and raw modes while preserving the reader page, zoom, and note scroll. Edit headings, lists, and links, restart, and confirm saved content. Change a note file outside Syllex while editing and verify that the conflict keeps both versions available. Rename a module, find its note in Unlinked Notes, relink it, and repeat after copying the vault between Fedora and Windows. Confirm that the original course files never change.
+
+For issue #56 on Fedora/WebKitGTK and Windows/WebView2, insert a current-page link in a PDF note and a cached-presentation note, restart, and follow it to the exact page. Copy the entire vault to the other platform and repeat with the same managed directory; relink a missing note to a new module and confirm its links follow that module. Replace the source bytes and confirm navigation pauses until an explicit rebind and reload; also try a missing module, unavailable LibreOffice preview, an out-of-range page, malformed custom destinations, and a Markdown module. Check formatted and raw note content survives, keyboard access to insertion and links, and unchanged original-module bytes.
 - Reload notice for an externally changed open document
 - Keyboard shortcuts
 - System file opening

@@ -20,6 +20,16 @@ const MAX_NOTE_BYTES: u64 = 8 * 1024 * 1024;
 struct Entry {
     id: String,
     module: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source_sha256: Option<String>,
+}
+
+#[derive(Serialize, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum PageLinkStatus {
+    Ready,
+    Unbound,
+    Changed,
 }
 
 #[derive(Serialize)]
@@ -50,6 +60,14 @@ fn entries(root: &Path) -> Result<(Vec<Entry>, Option<String>), String> {
     let mut modules = std::collections::HashSet::new();
     for entry in &list {
         portable::validate_module_identity(&entry.module)?;
+        if entry.source_sha256.as_ref().is_some_and(|hash| {
+            hash.len() != 64
+                || !hash
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        }) {
+            return Err("Notes index has an invalid source fingerprint".into());
+        }
         if entry.id.len() != 64
             || !entry.id.bytes().all(|b| b.is_ascii_hexdigit())
             || !ids.insert(&entry.id)
@@ -153,6 +171,7 @@ pub fn open(root: &Path, module: &str) -> Result<CompanionNote, String> {
     let entry = Entry {
         id,
         module: module.into(),
+        source_sha256: None,
     };
     list.push(entry.clone());
     if let Err(error) = portable::write_record(
@@ -295,7 +314,19 @@ pub fn relink(root: &Path, id: &str, module: &str) -> Result<CompanionNote, Stri
     if validate_source(root, &entry.module).is_ok() {
         return Err("This note is still linked to an existing module".into());
     }
+    let page_module = ["pdf", "ppt", "pptx"].iter().any(|extension| {
+        module
+            .rsplit('.')
+            .next()
+            .is_some_and(|part| part.eq_ignore_ascii_case(extension))
+    });
+    let fingerprint = if entry.source_sha256.is_some() && page_module {
+        Some(page_source_fingerprint(root, module)?)
+    } else {
+        None
+    };
     entry.module = module.into();
+    entry.source_sha256 = fingerprint;
     portable::write_record(
         root,
         RecordKind::Notes,
@@ -305,14 +336,125 @@ pub fn relink(root: &Path, id: &str, module: &str) -> Result<CompanionNote, Stri
     open_unlinked(root, id)
 }
 
+fn page_source_fingerprint(root: &Path, module: &str) -> Result<String, String> {
+    portable::validate_module_identity(module)?;
+    let mut directory = root
+        .canonicalize()
+        .map_err(|_| "Selected vault is unavailable")?;
+    for segment in module.split('/') {
+        let exact = fs::read_dir(&directory)
+            .map_err(|_| "Could not inspect the module path")?
+            .filter_map(Result::ok)
+            .any(|item| item.file_name().to_str() == Some(segment));
+        if !exact {
+            return Err("Module path case changed; relink the note to the exact module".into());
+        }
+        directory.push(segment);
+    }
+    let file = original::validated_module(root, module)?;
+    if file.starts_with(portable::ensure(root)?) {
+        return Err("Managed study data is not a module".into());
+    }
+    let supported = file
+        .extension()
+        .and_then(|value| value.to_str())
+        .is_some_and(|value| ["pdf", "ppt", "pptx"].contains(&value.to_ascii_lowercase().as_str()));
+    if !supported {
+        return Err("Page links require a PDF or presentation module".into());
+    }
+    crate::study::fingerprint_file(&file)
+}
+
+pub fn page_link_status(root: &Path, id: &str) -> Result<PageLinkStatus, String> {
+    let (list, _) = entries(root)?;
+    let entry = list
+        .iter()
+        .find(|entry| entry.id == id)
+        .ok_or("Note is not indexed")?;
+    let current = page_source_fingerprint(root, &entry.module)?;
+    Ok(match &entry.source_sha256 {
+        None => PageLinkStatus::Unbound,
+        Some(saved) if *saved == current => PageLinkStatus::Ready,
+        Some(_) => PageLinkStatus::Changed,
+    })
+}
+
+pub fn bind_page_links(root: &Path, id: &str, rebind_changed: bool) -> Result<(), String> {
+    let _guard = NOTE_LOCK.lock().map_err(|_| "Notes are unavailable")?;
+    let (mut list, revision) = entries(root)?;
+    let entry = list
+        .iter_mut()
+        .find(|entry| entry.id == id)
+        .ok_or("Note is not indexed")?;
+    let current = page_source_fingerprint(root, &entry.module)?;
+    if entry
+        .source_sha256
+        .as_ref()
+        .is_some_and(|saved| saved != &current)
+        && !rebind_changed
+    {
+        return Err("Source module changed; review it before rebinding page links".into());
+    }
+    if entry.source_sha256.as_deref() == Some(current.as_str()) {
+        return Ok(());
+    }
+    entry.source_sha256 = Some(current);
+    portable::write_record(
+        root,
+        RecordKind::Notes,
+        &serde_json::to_value(&list).map_err(|e| e.to_string())?,
+        revision.as_deref(),
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn page_link_binding_pauses_on_change_and_follows_relink() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("one.pdf"), b"first").unwrap();
+        let note = open(root.path(), "one.pdf").unwrap();
+        assert_eq!(
+            page_link_status(root.path(), &note.id).unwrap(),
+            PageLinkStatus::Unbound
+        );
+        bind_page_links(root.path(), &note.id, false).unwrap();
+        assert_eq!(
+            page_link_status(root.path(), &note.id).unwrap(),
+            PageLinkStatus::Ready
+        );
+        fs::write(root.path().join("one.pdf"), b"changed").unwrap();
+        assert_eq!(
+            page_link_status(root.path(), &note.id).unwrap(),
+            PageLinkStatus::Changed
+        );
+        assert!(bind_page_links(root.path(), &note.id, false).is_err());
+        bind_page_links(root.path(), &note.id, true).unwrap();
+        assert_eq!(
+            page_link_status(root.path(), &note.id).unwrap(),
+            PageLinkStatus::Ready
+        );
+        fs::rename(root.path().join("one.pdf"), root.path().join("two.pdf")).unwrap();
+        relink(root.path(), &note.id, "two.pdf").unwrap();
+        assert_eq!(
+            page_link_status(root.path(), &note.id).unwrap(),
+            PageLinkStatus::Ready
+        );
+        fs::remove_file(root.path().join("two.pdf")).unwrap();
+        assert!(page_link_status(root.path(), &note.id).is_err());
+        fs::write(root.path().join("two.md"), b"# text").unwrap();
+        assert!(page_source_fingerprint(root.path(), "two.md").is_err());
+        fs::write(root.path().join("Two.pdf"), b"second").unwrap();
+        assert!(page_source_fingerprint(root.path(), "two.pdf").is_err());
+    }
     #[test]
     fn create_save_conflict_and_relink_survive_vault_copy() {
         let source = tempfile::tempdir().unwrap();
         fs::write(source.path().join("module.pdf"), b"pdf").unwrap();
         let first = open(source.path(), "module.pdf").unwrap();
+        bind_page_links(source.path(), &first.id, false).unwrap();
         assert_eq!(first.id, open(source.path(), "module.pdf").unwrap().id);
         let revision = save(
             source.path(),
@@ -367,6 +509,10 @@ mod tests {
         assert_eq!(
             open(copied.path(), "moved.pdf").unwrap().content,
             "# Heading\n- item\n"
+        );
+        assert_eq!(
+            page_link_status(copied.path(), &first.id).unwrap(),
+            PageLinkStatus::Ready
         );
     }
 
