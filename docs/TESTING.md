@@ -138,7 +138,7 @@ Never commit real student modules or personal flashcard data as fixtures.
 
 Development checks run locally on Fedora. CI must compile and test the Windows target before merging. Platform-sensitive milestones still require periodic manual testing of packaged builds on the Windows 11 PC.
 
-The Windows pull-request workflow in `.github/workflows/windows-checks.yml` runs the frontend build, all frontend tests through `npm test`, Rust formatting and tests, and a native Tauri compile without packaging. A green workflow does not replace the Fedora/WebKitGTK and Windows 11/WebView2 desktop smoke tests above.
+The Windows pull-request workflow in `.github/workflows/windows-checks.yml` runs the frontend build, all frontend tests through `npm test`, Rust formatting and tests, and a native Tauri compile without packaging. The manually dispatched `.github/workflows/windows-installer.yml` builds an NSIS installer artifact. Follow `docs/PERSONAL_RELEASE.md` for Fedora RPM/AppImage builds, installation and offline smoke tests, and two-way manual vault-copy validation. A green workflow does not replace the Fedora/WebKitGTK and Windows 11/WebView2 desktop checks above.
 
 ## Performance checks
 
