@@ -320,5 +320,21 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Consequences:** The Windows installer workflow is manually dispatched. The personal release is not signed or publicly distributed by this decision.
 
+## D-025 — Companion-note page links
+
+**Status:** Accepted
+
+**Decision:** A companion note can link only to a page of its associated PDF or presentation. The Markdown destination is `syllex:page/N` with a positive canonical decimal page number. The note index optionally stores `source_sha256` for its associated original module; link navigation requires that fingerprint to match the current source and the page to exist in the loaded document. A changed source pauses navigation and offers an explicit rebind. Relinking a bound note to another PDF or presentation binds the new source so its links follow that module. Missing modules, unsupported Markdown modules, unavailable presentation previews, and invalid pages never redirect elsewhere or alter note content.
+
+**Evidence and reason:** Issue #56 asks for a portable route back to a page, and the owner chose same-module targets, pause after source changes, and links that follow an explicitly relinked note. The existing portable note association already provides a vault-relative identity, while source fingerprints protect against silent attachment to changed content.
+
+**Alternatives:** Embedding a module path in every link would create cross-module identity and rename handling. Embedding a hash in every link would prevent links from following a relink without rewriting the note. Page-only links without a source fingerprint would silently follow a replaced file.
+
+**Cross-platform impact:** The Markdown destination and SHA-256 are platform independent; the existing vault-relative note association survives copying a whole vault between Fedora and Windows. Both copies must run a page-link-capable build because older builds reject the extended note index safely. Both WebKitGTK and WebView2 still need manual PDF and cached-presentation checks.
+
+**Security impact:** Only the exact custom destination is actionable in the companion editor. Rust validates the selected vault and associated module before reading its fingerprint; PDF.js supplies the actual loaded page count. No link operation changes an original module or converted preview.
+
+**Consequences:** Version-1 note-index entries gain an optional fingerprint field, without a migration or a new file. Existing unbound links require explicit binding, and source replacements require explicit rebinding before navigation resumes.
+
 
 

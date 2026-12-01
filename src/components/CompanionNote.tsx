@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Markdown } from "@tiptap/markdown";
-import { safeMarkdownLink } from "../utils/markdownSafety";
+import { pageLinkHref, pageLinkNumber, safeCompanionLink, safeMarkdownLink } from "../utils/markdownSafety";
 import { companionEditorExtensions, safeEditorDocument } from "../utils/companionMarkdown";
 import "./CompanionNote.css";
 
@@ -11,7 +11,10 @@ type SaveStatus = "saved" | "editing" | "saving" | "error";
 function retainedDraftKey(vaultRoot: string, id: string) { return `syllex-note-draft:${vaultRoot}:${id}`; }
 function retainDraft(key: string, content: string) { try { localStorage.setItem(key, content); } catch { /* Native recovery remains available. */ } }
 function clearRetainedDraft(key: string) { try { localStorage.removeItem(key); } catch { /* Ignore unavailable browser storage. */ } }
-function FormattedEditor({ content, onChange }: { content: string; onChange: (value: string) => void }) {
+function FormattedEditor({ content, onChange, currentPage, onBind, onFollow }: {
+  content: string; onChange: (value: string) => void; currentPage?: number;
+  onBind: () => Promise<void>; onFollow: (page: number) => void;
+}) {
   const initialContent = useMemo(() => safeEditorDocument(content), []);
   const editor = useEditor({
     extensions: [companionEditorExtensions, Markdown],
@@ -27,6 +30,16 @@ function FormattedEditor({ content, onChange }: { content: string; onChange: (va
     const href = safeMarkdownLink(input);
     if (href && !href.startsWith("#")) editor?.chain().focus().setLink({ href }).run();
   }
+  async function addPageLink() {
+    const href = pageLinkHref(currentPage ?? 0);
+    if (!href) return;
+    try {
+      await onBind();
+      const selected = !editor.state.selection.empty;
+      if (selected) editor.chain().focus().setLink({ href }).run();
+      else editor.chain().focus().insertContent({ type: "text", text: `Page ${currentPage}`, marks: [{ type: "link", attrs: { href } }] }).run();
+    } catch { /* The parent shows the binding error. */ }
+  }
   return <div className="companion-formatted">
     <div className="companion-format-toolbar" aria-label="Note formatting">
       <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
@@ -36,15 +49,28 @@ function FormattedEditor({ content, onChange }: { content: string; onChange: (va
       <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()}>Bullets</button>
       <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()}>Numbers</button>
       <button type="button" onClick={addLink}>Link</button>
+      {currentPage !== undefined && <button type="button" onClick={() => { void addPageLink(); }} aria-label={`Link current page ${currentPage}`} title={`Insert a link to page ${currentPage}`}>Link current page</button>}
     </div>
     <div className="companion-editor-scroll" onClickCapture={(event) => {
       const anchor = (event.target as HTMLElement).closest("a");
-      if (anchor && !safeMarkdownLink(anchor.getAttribute("href") || undefined)) event.preventDefault();
+      if (!anchor) return;
+      const href = anchor.getAttribute("href") || undefined;
+      const page = pageLinkNumber(href);
+      if (page !== null) { event.preventDefault(); onFollow(page); }
+      else if (!safeCompanionLink(href)) event.preventDefault();
+    }} onKeyDownCapture={(event) => {
+      if (event.key !== "Enter") return;
+      const anchor = (event.target as HTMLElement).closest("a");
+      const page = pageLinkNumber(anchor?.getAttribute("href") || undefined);
+      if (page !== null) { event.preventDefault(); onFollow(page); }
     }}><EditorContent editor={editor} aria-label="Formatted companion note" /></div>
   </div>;
 }
 
-export function CompanionNote({ module, vaultRoot }: { module: string; vaultRoot: string }) {
+export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, onReloadSource }: {
+  module: string; vaultRoot: string; currentPage?: number;
+  onNavigatePage?: (page: number) => string | null; onReloadSource?: () => void;
+}) {
   const [note, setNote] = useState<Note | null>(null);
   const [draft, setDraft] = useState("");
   const [savedDraft, setSavedDraft] = useState("");
@@ -54,6 +80,8 @@ export function CompanionNote({ module, vaultRoot }: { module: string; vaultRoot
   const [editorVersion, setEditorVersion] = useState(0);
   const [recoveryPath, setRecoveryPath] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<string | null>(null);
+  const [linkMessage, setLinkMessage] = useState<string | null>(null);
+  const [canRebind, setCanRebind] = useState(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const savingRef = useRef(false);
@@ -65,7 +93,7 @@ export function CompanionNote({ module, vaultRoot }: { module: string; vaultRoot
 
   useEffect(() => {
     let active = true;
-    setNote(null); setError(null); setDraft(""); setSavedDraft(""); setPendingDraft(null); setRaw(false);
+    setNote(null); setError(null); setDraft(""); setSavedDraft(""); setPendingDraft(null); setRaw(false); setLinkMessage(null); setCanRebind(false);
     invoke<Note>("open_companion_note", { module }).then((loaded) => {
       if (!active) return;
       setNote(loaded); revisionRef.current = loaded.revision;
@@ -159,12 +187,37 @@ export function CompanionNote({ module, vaultRoot }: { module: string; vaultRoot
     } catch (failure) { setError(String(failure)); }
   }
 
+  async function bindLinks(rebindChanged = false) {
+    if (!note) return;
+    try {
+      const state = await invoke<"ready" | "unbound" | "changed">("page_link_status", { id: note.id });
+      if (state !== "ready") await invoke("bind_page_links", { id: note.id, rebindChanged });
+      setLinkMessage(null); setCanRebind(false);
+      if (state !== "ready") onReloadSource?.();
+    } catch (failure) { setLinkMessage(String(failure)); setCanRebind(true); throw failure; }
+  }
+
+  async function followPage(page: number) {
+    if (!note || !onNavigatePage) return;
+    try {
+      const state = await invoke<"ready" | "unbound" | "changed">("page_link_status", { id: note.id });
+      if (state !== "ready") {
+        setCanRebind(true);
+        setLinkMessage(state === "changed" ? "The source module changed. Review it, then rebind page links to this version." : "These page links have no source binding. Review the module, then bind them.");
+        return;
+      }
+      setCanRebind(false);
+      setLinkMessage(onNavigatePage(page));
+    } catch (failure) { setCanRebind(false); setLinkMessage(String(failure)); }
+  }
+
   return <section className="companion-note-panel" aria-label="Companion note">
     <header className="companion-note-header">
       <strong>Notes</strong>
       <span role="status" aria-live="polite">{status === "saved" ? "Saved" : status === "editing" ? "Unsaved changes" : status === "saving" ? "Saving…" : "Save failed"}</span>
       <button type="button" aria-pressed={raw} disabled={!note} onClick={() => setRaw((value) => !value)}>{raw ? "Formatted" : "Raw Markdown"}</button>
     </header>
+    {linkMessage && <div className="companion-note-error" role="alert"><p>{linkMessage}</p>{canRebind && <button type="button" onClick={() => { void bindLinks(true).catch(() => {}); }}>Rebind page links to current module</button>}</div>}
     {!note && !error && <p className="companion-note-state">Opening note…</p>}
     {note && pendingDraft !== null && <div className="companion-note-error" role="alert">
       <p>An unsaved draft from a previous session is available. Save a recovery copy before comparing it with the disk version.</p>
@@ -184,6 +237,6 @@ export function CompanionNote({ module, vaultRoot }: { module: string; vaultRoot
     </div>}
     {note && (raw
       ? <textarea className="companion-raw-editor" aria-label="Raw Markdown companion note" value={draft} onChange={(event) => setDraft(event.target.value)} />
-      : <FormattedEditor key={`${note.id}:${editorVersion}:${raw}`} content={draft} onChange={setDraft} />)}
+      : <FormattedEditor key={`${note.id}:${editorVersion}:${raw}`} content={draft} onChange={setDraft} currentPage={currentPage} onBind={bindLinks} onFollow={(page) => { void followPage(page); }} />)}
   </section>;
 }

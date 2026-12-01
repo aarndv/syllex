@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { safeMarkdownLink } from "../src/utils/markdownSafety.ts";
+import { safeMarkdownLink, safeCompanionLink, pageLinkNumber, pageLinkHref } from "../src/utils/markdownSafety.ts";
 import { markdownComponents } from "../src/utils/markdownComponents.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,6 +14,18 @@ test("Markdown links reject active and local resource schemes", () => {
   assert.equal(safeMarkdownLink("./other.md"), null);
   assert.equal(safeMarkdownLink("https://example.com/notes"), "https://example.com/notes");
   assert.equal(safeMarkdownLink("#section"), "#section");
+});
+
+test("companion page links use exact bounded decimal syntax and stay out of course Markdown", () => {
+  assert.equal(pageLinkHref(12), "syllex:page/12");
+  assert.equal(pageLinkHref(0), null);
+  assert.equal(pageLinkNumber("syllex:page/12"), 12);
+  for (const href of ["syllex:page/0", "syllex:page/01", "syllex:page/-1", "syllex:page/1?x=1", "syllex:page/1#x", "SYLLEX:page/1", "syllex:page/9007199254740992"]) {
+    assert.equal(pageLinkNumber(href), null, href);
+    assert.equal(safeCompanionLink(href), null, href);
+  }
+  assert.equal(safeCompanionLink("syllex:page/12"), "syllex:page/12");
+  assert.equal(safeMarkdownLink("syllex:page/12"), null);
 });
 
 test("Markdown rendering drops raw HTML and never loads embedded images", () => {

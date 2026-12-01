@@ -1,9 +1,9 @@
 import StarterKit from "@tiptap/starter-kit";
 import { MarkdownManager } from "@tiptap/markdown";
-import { safeMarkdownLink } from "./markdownSafety.ts";
+import { safeCompanionLink } from "./markdownSafety.ts";
 
 export const companionEditorExtensions = StarterKit.configure({
-  link: { openOnClick: false, isAllowedUri: (url) => Boolean(safeMarkdownLink(url)) },
+  link: { openOnClick: false, isAllowedUri: (url) => Boolean(safeCompanionLink(url)) },
 });
 const manager = new MarkdownManager({ extensions: [companionEditorExtensions] });
 
@@ -11,7 +11,7 @@ const manager = new MarkdownManager({ extensions: [companionEditorExtensions] })
 export function safeEditorDocument(source: string) {
   const document = manager.parse(source);
   function clean(node: typeof document) {
-    if (node.marks) node.marks = node.marks.filter((mark) => mark.type !== "link" || Boolean(safeMarkdownLink(String(mark.attrs?.href ?? ""))));
+    if (node.marks) node.marks = node.marks.filter((mark) => mark.type !== "link" || Boolean(safeCompanionLink(String(mark.attrs?.href ?? ""))));
     node.content?.forEach(clean);
   }
   clean(document);
