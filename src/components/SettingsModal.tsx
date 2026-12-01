@@ -19,6 +19,10 @@ export interface AppSettings {
   pageSidebarWidth: number;
   thumbnailScale: number;
   pageSidebarLayoutVersion: number;
+  showGreetings: boolean;
+  customGreetings: string;
+  showYearProgressGreeting: boolean;
+  yearProgressGreeting: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -33,6 +37,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pageSidebarWidth: 110,
   thumbnailScale: 1,
   pageSidebarLayoutVersion: 2,
+  showGreetings: true,
+  customGreetings: "",
+  showYearProgressGreeting: false,
+  yearProgressGreeting: "",
 };
 
 interface SettingsModalProps {
@@ -68,7 +76,7 @@ export const READING_FILTER_OPTIONS = [
 ];
 
 const ACADEMIC_STORAGE_KEY = "syllex_academic_tracker_data";
-type SettingsCategory = "appearance" | "reading" | "academic" | "storage";
+type SettingsCategory = "appearance" | "greetings" | "reading" | "academic" | "storage";
 
 interface AcademicData {
   midtermDate: string;
@@ -187,6 +195,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <nav className="settings-navigation" aria-label="Settings categories">
             {([
               ["appearance", "Appearance", "Theme & type"],
+              ["greetings", "Greetings", "Dashboard messages"],
               ["reading", "Reading", "Documents & previews"],
               ["academic", "Academic", "Milestones & dates"],
               ["storage", "Storage", "Vault location"],
@@ -199,6 +208,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             ))}
           </nav>
         <div className="settings-modal-body">
+          {activeCategory === "greetings" && <>
+            <div className="settings-page-heading"><h3>Dashboard greetings</h3><p>Choose the messages shown above your workspace.</p></div>
+            <section className="settings-section">
+              <label className="settings-toggle-row">
+                <input type="checkbox" checked={localSettings.showGreetings}
+                  onChange={(e) => handleChange("showGreetings", e.target.checked)} />
+                <span><strong>Show greeting</strong><small>Display a greeting below the date on the dashboard.</small></span>
+              </label>
+              <label htmlFor="setting-custom-greetings" className="setting-label">Custom greetings</label>
+              <textarea id="setting-custom-greetings" className="setting-text-input setting-greetings-textarea"
+                value={localSettings.customGreetings}
+                onChange={(e) => handleChange("customGreetings", e.target.value)}
+                placeholder={"Welcome back! Ready to study?\nOne page at a time.\nLet's make today count!"} />
+              <p className="settings-field-help">Enter one greeting per line. A random line replaces the built-in greetings. Leave blank to use the built-in messages.</p>
+            </section>
+            <section className="settings-section">
+              <label className="settings-toggle-row">
+                <input type="checkbox" checked={localSettings.showYearProgressGreeting}
+                  onChange={(e) => handleChange("showYearProgressGreeting", e.target.checked)} />
+                <span><strong>Show year progress subgreeting</strong><small>Show how much of the current year has passed beneath the greeting.</small></span>
+              </label>
+              <label htmlFor="setting-year-progress-greeting" className="setting-label">Custom year progress message (optional)</label>
+              <input id="setting-year-progress-greeting" type="text" className="setting-text-input"
+                value={localSettings.yearProgressGreeting}
+                onChange={(e) => handleChange("yearProgressGreeting", e.target.value)}
+                placeholder="{percent}% of the year complete" />
+              <p className="settings-field-help">A built-in message changes at every 2% milestone. Enter text here to use one message instead; <code>{"{percent}"}</code> inserts the exact percentage.</p>
+            </section>
+          </>}
           {activeCategory === "academic" && <>
             <div className="settings-page-heading"><h3>Academic milestones</h3><p>Choose which deadlines appear in your sidebar.</p></div>
           {/* Academic Milestones & Calendar Section */}
@@ -464,12 +502,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="setting-slider-row">
               <label htmlFor="setting-preview-width">Sidebar width: {localSettings.pageSidebarWidth}px</label>
               <input id="setting-preview-width" type="range" min="100" max="220" step="10"
+                style={{ ["--range-progress" as string]: `${((localSettings.pageSidebarWidth - 100) / 120) * 100}%` }}
                 value={localSettings.pageSidebarWidth}
                 onChange={(e) => handleChange("pageSidebarWidth", Number(e.target.value))} />
             </div>
             <div className="setting-slider-row">
               <label htmlFor="setting-thumbnail-scale">Thumbnail scale: {Math.round(localSettings.thumbnailScale * 100)}%</label>
               <input id="setting-thumbnail-scale" type="range" min="0.7" max="1.4" step="0.05"
+                style={{ ["--range-progress" as string]: `${((localSettings.thumbnailScale - 0.7) / 0.7) * 100}%` }}
                 value={localSettings.thumbnailScale}
                 onChange={(e) => handleChange("thumbnailScale", Number(e.target.value))} />
             </div>
