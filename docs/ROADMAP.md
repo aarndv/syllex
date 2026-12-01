@@ -81,7 +81,7 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 
 ## M10 — Later search improvements
 
-- [ ] Index PDF text locally and navigate to precise visible hits.
+- [x] Index PDF and converted-presentation text in a bounded local session cache and navigate to visible hits (issue #28).
 - [x] Add fuzzy Quick Search for course and module titles (issue #27).
 - [ ] Search across Markdown notes and flashcards.
 

@@ -30,6 +30,7 @@ pub struct VaultNode {
     pub relative_path: String,
     pub node_type: VaultNodeType,
     pub size_bytes: Option<u64>,
+    pub modified_ms: Option<u64>,
     pub children: Vec<VaultNode>,
 }
 
@@ -147,6 +148,7 @@ pub fn scan_vault<P: AsRef<Path>>(root_path: P) -> Result<VaultScanResult, Strin
                     relative_path: rel_path,
                     node_type: VaultNodeType::Folder,
                     size_bytes: None,
+                    modified_ms: None,
                     children,
                 });
             } else if metadata.is_file() {
@@ -168,6 +170,11 @@ pub fn scan_vault<P: AsRef<Path>>(root_path: P) -> Result<VaultScanResult, Strin
                     relative_path: rel_path,
                     node_type: VaultNodeType::File(file_type),
                     size_bytes: Some(metadata.len()),
+                    modified_ms: metadata
+                        .modified()
+                        .ok()
+                        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|duration| duration.as_millis().min(u128::from(u64::MAX)) as u64),
                     children: Vec::new(),
                 });
             }

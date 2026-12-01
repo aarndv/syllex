@@ -43,6 +43,7 @@ interface PdfViewerProps {
   allNodes: VaultNode[];
   initialPage?: number;
   initialSearchQuery?: string;
+  initialMatchIndex?: number;
   onSelectNode: (node: VaultNode) => void;
   onOpenBookmarkNode: (node: VaultNode, page: number) => void;
   onAddFile: (folderRelPath?: string) => void;
@@ -114,6 +115,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   allNodes,
   initialPage,
   initialSearchQuery,
+  initialMatchIndex,
   onSelectNode,
   onOpenBookmarkNode,
   onAddFile,
@@ -552,7 +554,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
 
           // Asynchronously extract text for instant search
           setIsExtractingText(true);
-          extractLoadedPdfDocText(doc, `${vaultRoot}:${node.relative_path}`)
+          extractLoadedPdfDocText(doc)
             .then((extracted) => {
               if (isMounted) {
                 setDocPageTexts(extracted);
@@ -602,7 +604,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     if (searchMatches.length > 0) {
       // Find closest match to current page if possible
       let bestIdx = 0;
-      const pageMatchIdx = searchMatches.findIndex((m) => m.pageNum >= currentPage);
+      const exactMatchIdx = initialMatchIndex === undefined ? -1 : searchMatches.findIndex((m) => m.pageNum === initialPage && m.matchIndex === initialMatchIndex);
+      const pageMatchIdx = exactMatchIdx >= 0 ? exactMatchIdx : searchMatches.findIndex((m) => m.pageNum >= currentPage);
       if (pageMatchIdx !== -1) bestIdx = pageMatchIdx;
       jumpToMatch(bestIdx);
     } else {
@@ -1431,6 +1434,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               onCreateHighlight={(pageNumber, rects) => { void handleCreateHighlight(pageNumber, rects); }}
               onEraseHighlight={(id) => { void handleDeleteHighlight(id); }}
               focusHighlight={focusHighlight}
+              searchHit={isSearchOpen && activeMatch ? { ...activeMatch, text: searchQuery.trim() } : null}
               sidebarVisible={settings.pageSidebarVisible}
               sidebarWidth={settings.pageSidebarWidth}
               sidebarDock={settings.pageSidebarDock}

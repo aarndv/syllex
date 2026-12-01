@@ -11,6 +11,7 @@ export interface SearchResultItem {
   matchType: "filename" | "folder" | "tag" | "type" | "content";
   snippet?: string;
   targetPage?: number;
+  matchIndex?: number;
   searchQuery?: string;
 }
 
@@ -112,21 +113,24 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
     }
 
     setIsSearchingPdfs(true);
+    setPdfContentResults([]);
     const controller = new AbortController();
     let isCurrentSearch = true;
+    const formatMatches = (matches: Awaited<ReturnType<typeof searchVaultPdfs>>): SearchResultItem[] => matches.map((m) => ({
+      node: m.node,
+      parentPath: m.parentPath,
+      matchType: "content",
+      snippet: m.snippet,
+      targetPage: m.pageNum,
+      matchIndex: m.matchIndex,
+      searchQuery: q,
+    }));
     const searchTimeout = window.setTimeout(async () => {
       try {
-        const rawMatches = await searchVaultPdfs(vaultRoot, allPdfNodes, q, 25, controller.signal);
+        const rawMatches = await searchVaultPdfs(vaultRoot, allPdfNodes, q, 25, controller.signal,
+          (partial) => { if (isCurrentSearch && !controller.signal.aborted) { setPdfContentResults(formatMatches(partial)); setPdfResultsKey(`${vaultRoot}\u0000${q}`); } });
         if (isCurrentSearch && !controller.signal.aborted) {
-          const formatted: SearchResultItem[] = rawMatches.map((m) => ({
-            node: m.node,
-            parentPath: m.parentPath,
-            matchType: "content",
-            snippet: m.snippet,
-            targetPage: m.pageNum,
-            searchQuery: q,
-          }));
-          setPdfContentResults(formatted);
+          setPdfContentResults(formatMatches(rawMatches));
           setPdfResultsKey(`${vaultRoot}\u0000${q}`);
           setIsSearchingPdfs(false);
         }

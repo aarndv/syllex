@@ -17,35 +17,77 @@ export interface MultiPdfSearchResult {
   node: VaultNode;
   parentPath: string;
   pageNum: number;
+  matchIndex: number;
   snippet: string;
   matchCount: number;
 }
 
-// Keep recent document text available for fast repeat searches without retaining an
-// unbounded number of complete PDFs in memory.
-const pdfTextCache = new Map<string, PdfPageText[]>();
-const MAX_CACHED_PDF_TEXT_DOCUMENTS = 24;
+// Disposable device-local index, bounded by retained UTF-16 text size.
+interface IndexedDocument { revision: string; pages: PdfPageText[]; chars: number }
+const pdfTextCache = new Map<string, IndexedDocument>();
+const MAX_CACHED_TEXT_CHARS = 4_000_000;
+let cachedChars = 0;
+let indexGeneration = 0;
 const PDF_SEARCH_CONCURRENCY = 3;
 
-function getCachedPdfText(cacheKey: string): PdfPageText[] | undefined {
-  const pages = pdfTextCache.get(cacheKey);
-  if (!pages) return undefined;
-
-  // Map insertion order gives us a small, dependency-free LRU cache.
-  pdfTextCache.delete(cacheKey);
-  pdfTextCache.set(cacheKey, pages);
-  return pages;
+export function documentRevision(node: VaultNode): string {
+  return `${node.size_bytes ?? "unknown"}:${node.modified_ms ?? "unknown"}`;
 }
 
-function cachePdfText(cacheKey: string, pages: PdfPageText[]): void {
-  pdfTextCache.delete(cacheKey);
-  pdfTextCache.set(cacheKey, pages);
+export function invalidatePdfIndex(vaultRoot?: string, paths?: string[]): void {
+  indexGeneration++;
+  for (const [key, entry] of pdfTextCache) {
+    if (vaultRoot && !key.startsWith(`${vaultRoot}\0`)) continue;
+    if (paths && !paths.some((path) => key === `${vaultRoot}\0${path.replace(/\\/g, "/")}`)) continue;
+    cachedChars -= entry.chars;
+    pdfTextCache.delete(key);
+  }
+}
 
-  while (pdfTextCache.size > MAX_CACHED_PDF_TEXT_DOCUMENTS) {
-    const oldestKey = pdfTextCache.keys().next().value;
-    if (!oldestKey) break;
+export function reconcilePdfIndex(vaultRoot: string, nodes: VaultNode[]): void {
+  indexGeneration++;
+  const revisions = new Map<string, string>();
+  const visit = (items: VaultNode[]) => {
+    for (const node of items) {
+      if (node.node_type === "Folder") visit(node.children);
+      else if (node.node_type.File !== "Md") revisions.set(`${vaultRoot}\0${node.relative_path.replace(/\\/g, "/")}`, documentRevision(node));
+    }
+  };
+  visit(nodes);
+  for (const [key, entry] of pdfTextCache) {
+    if (key.startsWith(`${vaultRoot}\0`) && revisions.get(key) !== entry.revision) {
+      cachedChars -= entry.chars;
+      pdfTextCache.delete(key);
+    }
+  }
+}
+
+function getCachedPdfText(cacheKey: string, revision: string): PdfPageText[] | undefined {
+  const entry = pdfTextCache.get(cacheKey);
+  if (!entry) return undefined;
+  if (entry.revision !== revision) {
+    cachedChars -= entry.chars;
+    pdfTextCache.delete(cacheKey);
+    return undefined;
+  }
+  pdfTextCache.delete(cacheKey);
+  pdfTextCache.set(cacheKey, entry);
+  return entry.pages;
+}
+
+function cachePdfText(cacheKey: string, revision: string, pages: PdfPageText[]): void {
+  const chars = pages.reduce((total, page) => total + page.text.length, 0);
+  if (chars > MAX_CACHED_TEXT_CHARS) return;
+  const previous = pdfTextCache.get(cacheKey);
+  if (previous) cachedChars -= previous.chars;
+  pdfTextCache.delete(cacheKey);
+  while (cachedChars + chars > MAX_CACHED_TEXT_CHARS && pdfTextCache.size) {
+    const oldestKey = pdfTextCache.keys().next().value!;
+    cachedChars -= pdfTextCache.get(oldestKey)!.chars;
     pdfTextCache.delete(oldestKey);
   }
+  pdfTextCache.set(cacheKey, { revision, pages, chars });
+  cachedChars += chars;
 }
 
 /**
@@ -53,13 +95,18 @@ function cachePdfText(cacheKey: string, pages: PdfPageText[]): void {
  */
 export async function extractPdfText(
   vaultRoot: string,
-  relativePath: string
+  node: VaultNode,
+  signal?: AbortSignal
 ): Promise<PdfPageText[]> {
-  const cacheKey = `${vaultRoot}:${relativePath}`;
-  const cachedPages = getCachedPdfText(cacheKey);
+  const relativePath = node.relative_path;
+  const cacheKey = `${vaultRoot}\0${relativePath.replace(/\\/g, "/")}`;
+  const revision = documentRevision(node);
+  const cachedPages = getCachedPdfText(cacheKey, revision);
   if (cachedPages) {
     return cachedPages;
   }
+  if (signal?.aborted) return [];
+  const generation = indexGeneration;
 
   const isPpt =
     relativePath.toLowerCase().endsWith(".ppt") ||
@@ -77,6 +124,7 @@ export async function extractPdfText(
       relativePath,
     });
   }
+  if (signal?.aborted || generation !== indexGeneration) return [];
 
   const uint8Array = new Uint8Array(fileBytes);
   const loadingTask = pdfjsLib.getDocument(getPdfDocumentParams(uint8Array));
@@ -84,15 +132,17 @@ export async function extractPdfText(
     const doc = await loadingTask.promise;
     const pages: PdfPageText[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
+      if (signal?.aborted || generation !== indexGeneration) return [];
       const page = await doc.getPage(i);
       const content = await page.getTextContent();
       const text = content.items
         .map((item: any) => ("str" in item ? item.str : ""))
         .join(" ");
       pages.push({ pageNum: i, text });
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
 
-    cachePdfText(cacheKey, pages);
+    if (!signal?.aborted && generation === indexGeneration) cachePdfText(cacheKey, revision, pages);
     return pages;
   } finally {
     try {
@@ -107,14 +157,8 @@ export async function extractPdfText(
  * Extract text directly from an already loaded PDFDocumentProxy
  */
 export async function extractLoadedPdfDocText(
-  doc: pdfjsLib.PDFDocumentProxy,
-  cacheKey?: string
+  doc: pdfjsLib.PDFDocumentProxy
 ): Promise<PdfPageText[]> {
-  const cachedPages = cacheKey ? getCachedPdfText(cacheKey) : undefined;
-  if (cachedPages) {
-    return cachedPages;
-  }
-
   const pages: PdfPageText[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
@@ -125,9 +169,6 @@ export async function extractLoadedPdfDocText(
     pages.push({ pageNum: i, text });
   }
 
-  if (cacheKey) {
-    cachePdfText(cacheKey, pages);
-  }
   return pages;
 }
 
@@ -186,7 +227,8 @@ export async function searchVaultPdfs(
   pdfNodes: { node: VaultNode; parentPath: string }[],
   query: string,
   maxResults: number = 30,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onProgress?: (results: MultiPdfSearchResult[]) => void
 ): Promise<MultiPdfSearchResult[]> {
   const q = query.trim().toLowerCase();
   if (!q || q.length < 2) return [];
@@ -195,25 +237,16 @@ export async function searchVaultPdfs(
     item: { node: VaultNode; parentPath: string }
   ): Promise<MultiPdfSearchResult[]> {
     try {
-      const pages = await extractPdfText(vaultRoot, item.node.relative_path);
+      const pages = await extractPdfText(vaultRoot, item.node, signal);
       if (signal?.aborted) return [];
 
-      const pageGroups = new Map<number, { count: number; snippet: string }>();
-      for (const match of searchInDocPages(pages, q)) {
-        const existing = pageGroups.get(match.pageNum);
-        if (existing) {
-          existing.count++;
-        } else {
-          pageGroups.set(match.pageNum, { count: 1, snippet: match.snippet });
-        }
-      }
-
-      return Array.from(pageGroups, ([pageNum, { count, snippet }]) => ({
+      return searchInDocPages(pages, q).slice(0, maxResults).map((match) => ({
         node: item.node,
         parentPath: item.parentPath,
-        pageNum,
-        snippet,
-        matchCount: count,
+        pageNum: match.pageNum,
+        matchIndex: match.matchIndex,
+        snippet: match.snippet,
+        matchCount: 1,
       }));
     } catch {
       // A single unreadable document must not prevent results from other modules.
@@ -231,6 +264,7 @@ export async function searchVaultPdfs(
       results.push(...documentResults);
       if (results.length >= maxResults) break;
     }
+    if (!signal?.aborted) onProgress?.(results.slice(0, maxResults));
   }
 
   return signal?.aborted ? [] : results.slice(0, maxResults);

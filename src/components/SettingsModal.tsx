@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { invalidatePdfIndex } from "../utils/pdfSearch";
 import { reportError } from "../utils/errorNotifications";
 import { open } from "@tauri-apps/plugin-dialog";
 import { save } from "@tauri-apps/plugin-dialog";
@@ -182,6 +183,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setCacheMessage("Clearing preview cache…");
     try {
       const result = await invoke<CacheSummary>("clear_preview_cache");
+      invalidatePdfIndex();
       const remaining = await invoke<CacheSummary>("preview_cache_summary");
       setCache(remaining);
       setCacheMessage(result.failed ? `Could not clear ${result.failed} cache entries. ${remaining.files} previews remain.`

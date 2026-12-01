@@ -936,6 +936,8 @@ html[data-theme="light"] .pdf-highlight-comments { background: #f7f5ef; color: #
 .pdf-highlight-comments :is(button, select, textarea):focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
 
 .pdfjs-viewer-shell { --highlight-opacity: 0.38; --highlight-blend: multiply; }
+.syllex-search-hit-layer { position: absolute; inset: 0; z-index: 51; pointer-events: none; }
+.syllex-search-hit { position: absolute; background: rgba(255, 182, 0, .55); outline: 2px solid #e47400; border-radius: 2px; }
 .pdfjs-viewer-shell.mode-fast-dark,
 .pdfjs-viewer-shell.mode-dark-sepia,
 .pdfjs-viewer-shell.mode-high-contrast-dark,
