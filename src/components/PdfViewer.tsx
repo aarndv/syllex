@@ -174,6 +174,12 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   const [highlightToast, setHighlightToast] = useState<{ kind: "saved" | "erased"; highlight: Highlight } | null>(null);
   const [selectedHighlightId, setSelectedHighlightId] = useState<string | null>(null);
   const [focusHighlight, setFocusHighlight] = useState<HighlightFocus | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [commentSaving, setCommentSaving] = useState(false);
+  const selectedHighlight = highlights.find((item) => item.id === selectedHighlightId);
+
+  useEffect(() => { setCommentDraft(selectedHighlight?.comment ?? ""); }, [selectedHighlightId, selectedHighlight?.comment]);
 
   // In-PDF Text Search state
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(!!initialSearchQuery);
@@ -245,6 +251,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     let active = true;
     setHighlights([]);
     setSelectedHighlightId(null);
+    setCommentsOpen(false);
     setFocusHighlight(null);
     setHighlightError(null);
     setHighlightToast(null);
@@ -337,6 +344,35 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     setHighlightColor(color);
     setErasingHighlights(false);
     localStorage.setItem(HIGHLIGHT_COLOR_STORAGE_KEY, color);
+  }
+
+  async function saveComment(comment: string | null) {
+    if (!selectedHighlight || commentSaving) return;
+    const id = selectedHighlight.id;
+    setCommentSaving(true);
+    try {
+      await invoke("set_highlight_comment", { vaultRoot, relativePath: node.relative_path, id,
+        expectedComment: selectedHighlight.comment ?? null, comment });
+      setHighlights((current) => current.map((item) => item.id === id
+        ? { ...item, comment: comment ?? undefined } : item));
+      setCommentDraft(comment ?? "");
+      setHighlightError(null);
+    } catch (cause: unknown) {
+      setHighlightError(toUserFacingError(cause, "save this highlight comment"));
+    } finally {
+      setCommentSaving(false);
+    }
+  }
+
+  async function reloadComments() {
+    try {
+      const items = await invoke<Highlight[]>("list_highlights", { vaultRoot, relativePath: node.relative_path });
+      setHighlights(items);
+      setCommentDraft(items.find((item) => item.id === selectedHighlightId)?.comment ?? "");
+      setHighlightError(null);
+    } catch (cause: unknown) {
+      setHighlightError(toUserFacingError(cause, "reload highlight comments"));
+    }
   }
 
   function triggerFilterToast(mode: DocumentViewMode) {
@@ -988,6 +1024,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                 style={{ backgroundColor: HIGHLIGHT_COLORS.find((color) => color.id === highlightColor)?.swatch }} />}
             </button>
             {selectedHighlightId && <button type="button" className="toolbar-btn" onClick={() => { void handleDeleteHighlight(selectedHighlightId); }}>Remove highlight</button>}
+            <button type="button" className="toolbar-btn" aria-expanded={commentsOpen} aria-controls="pdf-highlight-comments"
+              onClick={() => setCommentsOpen((open) => !open)} disabled={!highlights.length}>Comments</button>
             {/* Find in Document Button */}
             <button
               onClick={handleToggleSearch}
@@ -1193,6 +1231,31 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           </div>
         )}
 
+        {commentsOpen && <section id="pdf-highlight-comments" className="pdf-highlight-comments" aria-label="Highlight comments">
+          <label>Highlight
+            <select value={selectedHighlightId ?? ""} disabled={commentSaving} onChange={(event) => {
+              const item = highlights.find((highlight) => highlight.id === event.target.value);
+              setSelectedHighlightId(item?.id ?? null);
+              if (item) setFocusHighlight({ id: item.id, pageNumber: item.page_number, sequence: Date.now() });
+            }}>
+              <option value="">Choose a highlight</option>
+              {highlights.map((item, index) => <option key={item.id} value={item.id}>
+                Page {item.page_number}, highlight {index + 1}{item.comment ? " — commented" : ""}
+              </option>)}
+            </select>
+          </label>
+          {selectedHighlight && <div className="pdf-highlight-comment-editor">
+            <label>Comment on page {selectedHighlight.page_number}
+              <textarea value={commentDraft} maxLength={4000} rows={3}
+                onChange={(event) => setCommentDraft(event.target.value)} placeholder="Add a plain-text comment" />
+            </label>
+            <button type="button" disabled={commentSaving || !commentDraft.trim() || commentDraft === (selectedHighlight.comment ?? "")}
+              onClick={() => { void saveComment(commentDraft); }}>Save comment</button>
+            {selectedHighlight.comment && <button type="button" disabled={commentSaving}
+              onClick={() => { void saveComment(null); }}>Remove comment</button>}
+            <button type="button" disabled={commentSaving} onClick={() => { void reloadComments(); }}>Reload comments</button>
+          </div>}
+        </section>}
         {notesOpen && <nav className="companion-layout-controls" aria-label="Reader layout">
           {(["both", "document", "note"] as const).map((layout) => <button key={layout} type="button"
             aria-pressed={noteLayout === layout} onClick={() => setNoteLayout(layout)}>
@@ -1242,7 +1305,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               <PdfPageSidebar pdfDoc={pdfDoc} currentPage={currentPage} highlights={highlights}
                 width={settings.pageSidebarWidth} scale={settings.thumbnailScale} dock={settings.pageSidebarDock} viewMode={viewMode}
                 selectedHighlightId={selectedHighlightId} onPageSelect={setCurrentPage}
-                onHighlightSelect={(focus) => { setSelectedHighlightId(focus.id); setFocusHighlight(focus); }} />
+                onHighlightSelect={(focus) => { setSelectedHighlightId(focus.id); setFocusHighlight(focus); setCommentsOpen(true); }} />
             )}
             <PdfJsViewer
               pdfDoc={pdfDoc}
