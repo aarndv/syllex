@@ -925,6 +925,16 @@ html[data-theme="light"] .pdf-highlight-palette {
 .pdf-highlight-tape.color-blue { background: #82b9ed; }
 .pdf-highlight-tape.color-violet { background: #c2a5ef; }
 
+.pdf-highlight-comments { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: flex-start; flex-shrink: 0; max-height: 35vh; overflow: auto; padding: 0.6rem 1rem; background: #1b3627; color: #f5f3ec; border-bottom: 1px solid #7b8c7e; }
+.pdf-highlight-comments :is(select, textarea) { background: #fbf9f4; color: #143222; }
+.pdf-highlight-comments button { min-height: 32px; }
+html[data-theme="light"] .pdf-highlight-comments { background: #f7f5ef; color: #213529; }
+.pdf-highlight-comments label { display: grid; gap: 0.25rem; font-size: 0.8rem; }
+.pdf-highlight-comments select { max-width: min(20rem, 80vw); }
+.pdf-highlight-comment-editor { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: flex-end; }
+.pdf-highlight-comment-editor textarea { width: min(24rem, 75vw); resize: vertical; font: inherit; }
+.pdf-highlight-comments :is(button, select, textarea):focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
+
 .pdfjs-viewer-shell { --highlight-opacity: 0.38; --highlight-blend: multiply; }
 .pdfjs-viewer-shell.mode-fast-dark,
 .pdfjs-viewer-shell.mode-dark-sepia,

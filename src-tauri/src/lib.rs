@@ -249,6 +249,25 @@ fn resolve_bookmark(app: tauri::AppHandle, module: String, id: String) -> Result
 }
 
 #[tauri::command]
+fn set_highlight_comment(
+    app: tauri::AppHandle,
+    vault_root: String,
+    relative_path: String,
+    id: String,
+    expected_comment: Option<String>,
+    comment: Option<String>,
+) -> Result<(), String> {
+    highlights::set_comment(
+        &app,
+        &vault_root,
+        &relative_path,
+        &id,
+        expected_comment,
+        comment,
+    )
+}
+
+#[tauri::command]
 fn create_vault(parent_dir: String, vault_name: String) -> Result<String, String> {
     vault::create_vault(parent_dir, &vault_name)
 }
@@ -385,6 +404,7 @@ pub fn run() {
             rename_bookmark,
             remove_bookmark,
             resolve_bookmark,
+            set_highlight_comment,
             create_vault,
             list_subvaults,
             check_libreoffice_installed,

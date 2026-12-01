@@ -58,6 +58,7 @@ For a validated module:
 - color from the supported palette
 - one or more normalized page rectangles
 - creation time
+- optional plain-text comment on the existing highlight ID (issue #57; no independent page anchor)
 
 The current versioned `highlights.sqlite3` database uses canonical `document_path` and `rects_json`. M6 must migrate these records safely without losing geometry or colors. Highlights remain view overlays; no source PDF or converted presentation is edited. Thumbnails remain disposable cache content.
 

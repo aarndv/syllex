@@ -732,6 +732,12 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
       </div>}
       {loading && <p className="workspace-pane-message" role="status">Loading module…</p>}
       {error && <p className="workspace-pane-message">Module unavailable. Try reopening this view.</p>}
+      {selected && highlights.some((item) => item.page_number === pane.page && item.comment) &&
+        <aside className="workspace-highlight-comments" aria-label={`Highlight comments on page ${pane.page}`}>
+          <strong>Comments on page {pane.page}</strong>
+          {highlights.filter((item) => item.page_number === pane.page && item.comment).map((item, index) =>
+            <p key={item.id}><span>Highlight {index + 1}:</span> {item.comment}</p>)}
+        </aside>}
       {!loading && !error && pdfDoc && <PdfJsViewer
         pdfDoc={pdfDoc} currentPage={pane.page} zoom={pane.zoom} isFitWidth={pane.fitWidth} isFitHeight={pane.fitHeight}
         continuous={pane.continuous} viewMode={pane.viewMode} onPageChange={(page) => onUpdate({ page })}

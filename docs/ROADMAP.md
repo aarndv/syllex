@@ -76,7 +76,8 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 
 - [ ] Export a full-vault ZIP to a user-selected external location without changing course files; define guided restore and collision handling separately.
 - [x] Add portable page bookmarks with recovery for missing or changed modules (issue #25).
-- [ ] Add note page links and richer annotations after their requirements are settled.
+- [x] Add plain-text comments to existing highlights in the full reader, with read-only display in the selected workspace pane (issue #57).
+- [ ] Add companion-note page links after their requirements are settled.
 
 ## M10 — Later search improvements
 

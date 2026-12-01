@@ -336,5 +336,21 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Consequences:** Old vaults require no migration: an absent bookmark record means an empty list. Unknown record versions fail without replacement. Recovery is explicit; a changed file at the same path is never silently treated as the bookmarked document.
 
+## D-026 — Plain-text comments on existing highlights
+
+**Status:** Accepted for issue #57
+
+**Decision:** A PDF or presentation highlight may have one optional plain-text comment. Create, edit, and remove it in the full reader; the selected workspace pane displays comments read-only. Comments follow the highlight in the existing portable `records/study.json` owner, never in the source module. Page bookmarks and links from companion notes remain separate later features.
+
+**Evidence and reason:** Existing highlights already mark text and arbitrary page rectangles and provide colors, page-preview tapes, and navigation. Attaching an explanation to a saved mark covers the approved additional study task without creating a second anchor or annotation type.
+
+**Alternatives:** A separate comments record would allow older releases to read highlights but would require cross-file consistency when highlights are removed. Free-standing page comments, ink, shapes, and note links exceed this issue.
+
+**Cross-platform impact:** Version 1 study records without comments load on Fedora and Windows; the next study write publishes version 2 while retaining IDs, pages, colors, and rectangles. An older release rejects version 2 rather than discarding unknown comment data. Vault-relative module identities and source fingerprints continue to protect manually copied vaults.
+
+**Security impact:** Rust validates bounded plain text and existing module identity and fingerprint before writes. React renders comments as text, never Markdown or HTML. Atomic revision-checked writes and backups preserve data when a vault file changes externally; originals remain read-only.
+
+**Consequences:** Comment edits require a full-reader selection and compare against the comment last shown to the editor, so concurrent edits produce a reload error. Missing or changed modules retain their records for recovery, with no automatic reattachment.
+
 
 
