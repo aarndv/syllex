@@ -61,10 +61,13 @@ fn relative_existing(
     path: &Path,
     folder: Option<bool>,
 ) -> Result<(String, PathBuf), String> {
+    let root = root
+        .canonicalize()
+        .map_err(|_| "Selected vault is unavailable".to_string())?;
     let absolute = path
         .canonicalize()
         .map_err(|_| format!("Referenced item is missing: {}", path.display()))?;
-    if !absolute.starts_with(root) || absolute == root {
+    if !absolute.starts_with(&root) || absolute == root {
         return Err(format!(
             "Referenced item is outside the selected vault: {}",
             path.display()
@@ -82,7 +85,7 @@ fn relative_existing(
         }
     }
     let relative = absolute
-        .strip_prefix(root)
+        .strip_prefix(&root)
         .map_err(|_| "Invalid module reference".to_string())?
         .components()
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
@@ -384,18 +387,20 @@ mod tests {
     fn migrates_populated_databases_once_and_keeps_legacy_sources() {
         let root = tempfile::tempdir().unwrap();
         let app_data = tempfile::tempdir().unwrap();
+        let canonical_root = root.path().canonicalize().unwrap();
         let module = root.path().join("lecture.pdf");
         std::fs::write(&module, b"original").unwrap();
+        let canonical_module = module.canonicalize().unwrap();
         let h_path = app_data.path().join("highlights.sqlite3");
         let h = Connection::open(&h_path).unwrap();
         h.execute_batch("CREATE TABLE highlights(id TEXT PRIMARY KEY, document_path TEXT, page_number INTEGER, color TEXT, rects_json TEXT, created_at TEXT); PRAGMA user_version=1;").unwrap();
-        h.execute("INSERT INTO highlights VALUES (?1, ?2, 1, 'gold', '[{\"x\":0.1,\"y\":0.1,\"width\":0.2,\"height\":0.2}]', 'now')", params!["12345678-1234", module.to_string_lossy()]).unwrap();
+        h.execute("INSERT INTO highlights VALUES (?1, ?2, 1, 'gold', '[{\"x\":0.1,\"y\":0.1,\"width\":0.2,\"height\":0.2}]', 'now')", params!["12345678-1234", canonical_module.to_string_lossy()]).unwrap();
         let m_path = app_data.path().join("metadata.sqlite3");
         let m = Connection::open(&m_path).unwrap();
         m.execute_batch("CREATE TABLE library_overrides(vault_root TEXT, relative_path TEXT, display_name TEXT, hidden INTEGER, is_folder INTEGER); PRAGMA user_version=2;").unwrap();
         m.execute(
             "INSERT INTO library_overrides VALUES (?1, 'lecture.pdf', 'Lecture', 1, 0)",
-            params![root.path().to_string_lossy()],
+            params![canonical_root.to_string_lossy()],
         )
         .unwrap();
         ensure_migrated(root.path(), &h_path, &m_path).unwrap();
@@ -423,12 +428,13 @@ mod tests {
     fn missing_reference_blocks_migration_without_partial_snapshot() {
         let root = tempfile::tempdir().unwrap();
         let app_data = tempfile::tempdir().unwrap();
+        let canonical_root = root.path().canonicalize().unwrap();
         let m_path = app_data.path().join("metadata.sqlite3");
         let m = Connection::open(&m_path).unwrap();
         m.execute_batch("CREATE TABLE library_overrides(vault_root TEXT, relative_path TEXT, display_name TEXT, hidden INTEGER, is_folder INTEGER); PRAGMA user_version=2;").unwrap();
         m.execute(
             "INSERT INTO library_overrides VALUES (?1, 'missing.pdf', 'Missing', 1, 0)",
-            params![root.path().to_string_lossy()],
+            params![canonical_root.to_string_lossy()],
         )
         .unwrap();
         assert!(

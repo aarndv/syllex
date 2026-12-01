@@ -264,7 +264,7 @@ pub fn apply_library_overrides(
     if let Some((study, _)) = crate::study::selected_read(app, Path::new(&scan.root_path))? {
         let mut overrides = HashMap::new();
         for (relative, entry) in study.library {
-            let native = relative.replace('/', &std::path::MAIN_SEPARATOR.to_string());
+            let native = relative.replace('/', std::path::MAIN_SEPARATOR_STR);
             let path = Path::new(&scan.root_path).join(&native);
             let valid =
                 crate::study::library_entry_matches(Path::new(&scan.root_path), &relative, &entry);

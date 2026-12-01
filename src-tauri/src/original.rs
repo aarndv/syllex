@@ -104,7 +104,7 @@ mod tests {
             std::fs::write(root.path().join(name), b"unchanged").unwrap();
             assert_eq!(
                 validated_module(root.path(), name).unwrap(),
-                root.path().join(name)
+                root.path().join(name).canonicalize().unwrap()
             );
         }
         assert!(validated_module(root.path(), "../notes.md").is_err());
