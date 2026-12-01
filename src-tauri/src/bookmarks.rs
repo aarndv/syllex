@@ -110,10 +110,27 @@ fn save(root: &Path, data: &BookmarkData, revision: Option<&str>) -> Result<(), 
 }
 
 fn status(root: &Path, module: &str, sha256: &str) -> &'static str {
-    match study::fingerprint_matches(root, module, sha256) {
-        Ok(true) => "available",
-        Ok(false) => "changed",
+    match current_hash(root, module) {
+        Ok(actual) if actual == sha256 => "available",
+        Ok(_) => "changed",
         Err(_) => "missing",
+    }
+}
+
+fn is_link_or_reparse(metadata: &std::fs::Metadata) -> bool {
+    if metadata.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        // Junctions and other reparse points can redirect path components even
+        // when Rust does not classify them as symbolic links.
+        return metadata.file_attributes() & 0x400 != 0;
+    }
+    #[cfg(not(windows))]
+    {
+        false
     }
 }
 
@@ -143,13 +160,11 @@ fn current_hash(root: &Path, module: &str) -> Result<String, String> {
     let mut component = root.clone();
     for part in module.split('/') {
         component.push(part);
-        if component
+        let metadata = component
             .symlink_metadata()
-            .map_err(|_| "Module is unavailable".to_string())?
-            .file_type()
-            .is_symlink()
-        {
-            return Err("Module path contains a link".into());
+            .map_err(|_| "Module is unavailable".to_string())?;
+        if is_link_or_reparse(&metadata) {
+            return Err("Module path contains a link or reparse point".into());
         }
     }
     study::fingerprint_file(&canonical)
@@ -328,5 +343,29 @@ mod tests {
             .insert("A.pdf".into(), bad.modules["a.pdf"].clone());
         assert!(save(root.path(), &bad, read(root.path()).unwrap().1.as_deref()).is_err());
         assert_eq!(list(root.path()).unwrap()[0].items[0].name, "Later");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_module_component_cannot_create_or_open_bookmark() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("course")).unwrap();
+        std::fs::write(root.path().join("course/read.pdf"), b"original").unwrap();
+        create(root.path(), "course/read.pdf", item()).unwrap();
+        symlink("course", root.path().join("alias")).unwrap();
+        assert!(create(
+            root.path(),
+            "alias/read.pdf",
+            Bookmark {
+                id: "abcdef12".into(),
+                ..item()
+            }
+        )
+        .is_err());
+        std::fs::rename(root.path().join("course"), root.path().join("renamed")).unwrap();
+        symlink("renamed", root.path().join("course")).unwrap();
+        assert_eq!(list(root.path()).unwrap()[0].status, "missing");
+        assert!(resolve(root.path(), "course/read.pdf", &item().id).is_err());
     }
 }

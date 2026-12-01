@@ -166,7 +166,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   const [bookmarkName, setBookmarkName] = useState("");
   const [editingBookmarkId, setEditingBookmarkId] = useState<string | null>(null);
   const [editingBookmarkName, setEditingBookmarkName] = useState("");
-  const [bookmarkError, setBookmarkError] = useState<string | null>(null);
+  const [, setBookmarkError] = useErrorState();
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [highlightEnabled, setHighlightEnabled] = useState(false);
   const [readingRulerEnabled, setReadingRulerEnabled] = useState(false);
@@ -238,7 +238,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     let active = true;
     invoke<BookmarkGroup[]>("list_bookmarks")
       .then((groups) => { if (active) setBookmarkGroups(groups); })
-      .catch((cause: unknown) => { if (active) setBookmarkError(String(cause)); });
+      .catch((cause: unknown) => { if (active) setBookmarkError(toUserFacingError(cause, "load bookmarks")); });
     return () => { active = false; };
   }, [vaultRoot, node.relative_path]);
 
@@ -251,7 +251,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
       setBookmarkName("");
       setEditingBookmarkId(null);
     } catch (cause) {
-      setBookmarkError(String(cause));
+      setBookmarkError(toUserFacingError(cause, "save this bookmark change"));
     } finally {
       setBookmarkBusy(false);
     }
@@ -268,7 +268,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
       setBookmarkError(null);
     } catch (cause) {
       await refreshBookmarks().catch(() => {});
-      setBookmarkError(String(cause));
+      setBookmarkError(toUserFacingError(cause, "open this bookmark"));
     }
   }
 
@@ -1153,9 +1153,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         {bookmarksOpen && <section id="reader-bookmarks" className="reader-bookmarks" aria-label="Page bookmarks">
           <div className="reader-bookmarks-heading">
             <h2>Page bookmarks</h2>
-            <button type="button" onClick={() => { void refreshBookmarks().catch((cause: unknown) => setBookmarkError(String(cause))); }}>Refresh</button>
+            <button type="button" onClick={() => { void refreshBookmarks().catch((cause: unknown) => setBookmarkError(toUserFacingError(cause, "refresh bookmarks"))); }}>Refresh</button>
           </div>
-          {bookmarkError && <p role="alert">{bookmarkError}</p>}
           <form onSubmit={(event) => {
             event.preventDefault();
             const name = bookmarkName.trim();

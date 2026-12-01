@@ -332,7 +332,7 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Cross-platform impact:** `/`-separated relative identities, exact-case lookup, and case-collision rejection protect Fedora vaults copied to Windows 11. Rust validates each referenced file and uses the same portable writer on both systems. Windows runtime validation remains necessary.
 
-**Security impact:** Copied JSON and module paths are untrusted. Rust validates record shape, names, IDs, page numbers, paths, link components, and source fingerprints before opening or changing bookmarks. Writes stay under the identified managed directory, with no network access or source-module writes.
+**Security impact:** Copied JSON and module paths are untrusted. Rust validates record shape, names, IDs, page numbers, paths, symbolic-link and Windows reparse components, and source fingerprints before opening or changing bookmarks. Writes stay under the identified managed directory, with no network access or source-module writes.
 
 **Consequences:** Old vaults require no migration: an absent bookmark record means an empty list. Unknown record versions fail without replacement. Recovery is explicit; a changed file at the same path is never silently treated as the bookmarked document.
 
