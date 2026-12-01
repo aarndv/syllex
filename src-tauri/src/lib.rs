@@ -1,3 +1,4 @@
+pub mod bookmarks;
 pub mod card_io;
 pub mod cards;
 pub mod folder_order;
@@ -209,6 +210,45 @@ fn delete_highlight(
 }
 
 #[tauri::command]
+fn list_bookmarks(app: tauri::AppHandle) -> Result<Vec<bookmarks::BookmarkGroup>, String> {
+    let root = note_root(&app)?;
+    bookmarks::list(std::path::Path::new(&root))
+}
+
+#[tauri::command]
+fn create_bookmark(
+    app: tauri::AppHandle,
+    module: String,
+    bookmark: bookmarks::Bookmark,
+) -> Result<(), String> {
+    let root = note_root(&app)?;
+    bookmarks::create(std::path::Path::new(&root), &module, bookmark)
+}
+
+#[tauri::command]
+fn rename_bookmark(
+    app: tauri::AppHandle,
+    module: String,
+    id: String,
+    name: String,
+) -> Result<(), String> {
+    let root = note_root(&app)?;
+    bookmarks::rename(std::path::Path::new(&root), &module, &id, &name)
+}
+
+#[tauri::command]
+fn remove_bookmark(app: tauri::AppHandle, module: String, id: String) -> Result<(), String> {
+    let root = note_root(&app)?;
+    bookmarks::remove(std::path::Path::new(&root), &module, &id)
+}
+
+#[tauri::command]
+fn resolve_bookmark(app: tauri::AppHandle, module: String, id: String) -> Result<u32, String> {
+    let root = note_root(&app)?;
+    bookmarks::resolve(std::path::Path::new(&root), &module, &id)
+}
+
+#[tauri::command]
 fn create_vault(parent_dir: String, vault_name: String) -> Result<String, String> {
     vault::create_vault(parent_dir, &vault_name)
 }
@@ -340,6 +380,11 @@ pub fn run() {
             list_highlights,
             save_highlight,
             delete_highlight,
+            list_bookmarks,
+            create_bookmark,
+            rename_bookmark,
+            remove_bookmark,
+            resolve_bookmark,
             create_vault,
             list_subvaults,
             check_libreoffice_installed,

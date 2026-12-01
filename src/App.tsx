@@ -545,6 +545,10 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           initialPage={initialPdfState?.page}
           initialSearchQuery={initialPdfState?.query}
           onSelectNode={(n) => handleSelectFileNode(n)}
+          onOpenBookmarkNode={(n, page) => {
+            setInitialPdfState({ page, query: "" });
+            setActiveNode(n);
+          }}
           onAddFile={handleAddModule}
           onRemoveItem={handleRemoveItem}
           onRenameItem={handleRenameItem}

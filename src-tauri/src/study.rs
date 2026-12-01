@@ -380,7 +380,10 @@ pub fn selected_read(
 }
 
 pub fn fingerprint_matches(root: &Path, relative: &str, expected: &str) -> Result<bool, String> {
-    let (_, path) = relative_existing(root, &root.join(relative), Some(false))?;
+    let (resolved, path) = relative_existing(root, &root.join(relative), Some(false))?;
+    if resolved != relative {
+        return Ok(false);
+    }
     Ok(hash_file(&path)? == expected)
 }
 
