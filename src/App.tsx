@@ -141,6 +141,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       try {
         const parsed = JSON.parse(saved) as Partial<AppSettings> | null;
         const restored = { ...DEFAULT_SETTINGS, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+        if (restored.yearProgressGreeting === "{percent}% of the year complete — keep going!") {
+          restored.yearProgressGreeting = "";
+        }
         if (parsed?.pageSidebarLayoutVersion !== 2) {
           const previousWidth = parsed?.pageSidebarWidth;
           restored.pageSidebarWidth = previousWidth === 170 || previousWidth === 220

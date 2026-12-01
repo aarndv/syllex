@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showGreetings: true,
   customGreetings: "",
   showYearProgressGreeting: false,
-  yearProgressGreeting: "{percent}% of the year complete — keep going!",
+  yearProgressGreeting: "",
 };
 
 interface SettingsModalProps {
@@ -229,12 +229,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => handleChange("showYearProgressGreeting", e.target.checked)} />
                 <span><strong>Show year progress subgreeting</strong><small>Show how much of the current year has passed beneath the greeting.</small></span>
               </label>
-              <label htmlFor="setting-year-progress-greeting" className="setting-label">Year progress message</label>
+              <label htmlFor="setting-year-progress-greeting" className="setting-label">Custom year progress message (optional)</label>
               <input id="setting-year-progress-greeting" type="text" className="setting-text-input"
                 value={localSettings.yearProgressGreeting}
                 onChange={(e) => handleChange("yearProgressGreeting", e.target.value)}
                 placeholder="{percent}% of the year complete" />
-              <p className="settings-field-help">Use <code>{"{percent}"}</code> to insert the current year's completed percentage.</p>
+              <p className="settings-field-help">A built-in message changes at every 2% milestone. Enter text here to use one message instead; <code>{"{percent}"}</code> inserts the exact percentage.</p>
             </section>
           </>}
           {activeCategory === "academic" && <>
