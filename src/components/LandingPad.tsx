@@ -11,6 +11,7 @@ import "./LandingPad.css";
 interface LandingPadProps {
   onEnter: () => void;
   vaultPath: string | null;
+  vaultUnavailable: boolean;
   courseCount?: number;
   fileCount?: number;
   onOpenVaultManager: () => void;
@@ -33,6 +34,7 @@ const MOTIVATIONAL_SENTENCES = [
 export const LandingPad: React.FC<LandingPadProps> = ({
   onEnter,
   vaultPath,
+  vaultUnavailable,
   courseCount,
   fileCount,
   onOpenVaultManager,
@@ -135,7 +137,21 @@ export const LandingPad: React.FC<LandingPadProps> = ({
 
         {/* Vault Status Indicator */}
         <div className="landing-vault-status-box">
-          {vaultPath ? (
+          {vaultPath && vaultUnavailable ? (
+            <div className="landing-vault-unselected">
+              <div className="landing-vault-unselected-label">
+                <span className="landing-vault-icon unconfigured">
+                  <FolderIcon size={14} />
+                </span>
+                <span className="landing-vault-unselected-text">
+                  Saved vault unavailable
+                </span>
+              </div>
+              <button type="button" onClick={onOpenVaultManager} className="landing-mini-action-btn">
+                Choose Vault
+              </button>
+            </div>
+          ) : vaultPath ? (
             <div className="landing-vault-active" title={vaultPath}>
               <button type="button" className="landing-vault-icon" onClick={onOpenVaultManager} title="Manage vaults" aria-label="Manage vaults">
                 <FolderIcon size={18} />

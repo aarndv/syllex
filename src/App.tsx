@@ -55,6 +55,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [defaultVaultsRoot, setDefaultVaultsRoot] = useState<string | null>(null);
 
   const [scanResult, setScanResult] = useState<VaultScanResult | null>(null);
+  const [vaultScanFailed, setVaultScanFailed] = useState(false);
   const [activeNode, setActiveNode] = useState<VaultNode | null>(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [unlinkedNotesOpen, setUnlinkedNotesOpen] = useState(false);
@@ -255,11 +256,15 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       const res = await invoke<VaultScanResult>("scan_vault", { path });
       if (requestId === scanRequestRef.current) {
         setScanResult(res);
+        setVaultScanFailed(false);
       }
     } catch (err: unknown) {
       if (requestId === scanRequestRef.current) {
         setError(toUserFacingError(err, "scan this vault"));
-        if (!silent) setScanResult(null);
+        if (!silent) {
+          setScanResult(null);
+          setVaultScanFailed(true);
+        }
       }
     } finally {
       if (requestId === scanRequestRef.current) {
@@ -275,6 +280,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       localStorage.removeItem(VAULT_STORAGE_KEY);
       setVaultPath(null);
       setScanResult(null);
+      setVaultScanFailed(false);
       setActiveNode(null);
       setWorkspaceOpen(false);
       setWorkspaceState(EMPTY_WORKSPACE);
@@ -486,6 +492,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       scanRequestRef.current++;
       setVaultPath(canonicalPath);
       setScanResult(null);
+      setVaultScanFailed(false);
       setActiveNode(null);
       setWorkspaceOpen(false);
       setWorkspaceState(EMPTY_WORKSPACE);
@@ -493,6 +500,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       void scanVault(canonicalPath);
     } catch (err: unknown) {
       setError(toUserFacingError(err, "select this vault"));
+      throw err;
     }
   }
 
@@ -629,6 +637,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         <LandingPad
           onEnter={() => setHasEntered(true)}
           vaultPath={vaultPath}
+          vaultUnavailable={vaultScanFailed}
           courseCount={vaultStats.courses}
           fileCount={vaultStats.files}
           onOpenVaultManager={() => setIsVaultManagerOpen(true)}
@@ -794,6 +803,16 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                 </button>
               </div>
             </>
+          )}
+
+          {vaultPath && vaultScanFailed && !loading && (
+            <div className="empty-state" role="status">
+              <h2>Vault Unavailable</h2>
+              <p>The saved course folder could not be opened. Choose its new location or select another vault.</p>
+              <button type="button" onClick={() => setIsVaultManagerOpen(true)} className="primary-btn large">
+                Open Vault Manager
+              </button>
+            </div>
           )}
 
           {loading && (
