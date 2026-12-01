@@ -320,5 +320,35 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Consequences:** The Windows installer workflow is manually dispatched. The personal release is not signed or publicly distributed by this decision.
 
+## D-025 — Full-vault ZIP export
+
+**Status:** Accepted for issue #18
+
+**Decision:** Export every regular file in the selected vault hierarchy, including the already identified Syllex-managed directory, to a user-chosen ZIP outside the vault. Preserve relative hierarchy with `/` archive separators. Reject symbolic links, unreadable or nonportable names, case-insensitive archive collisions, and non-regular entries rather than silently omitting data. Report an empty course hierarchy explicitly while still including portable managed data when present. Never create managed data as a side effect of export. A destination that already exists is an error; stage in its parent and publish without replacement only after the ZIP is complete.
+
+**Evidence and reason:** Issue #18 requires a complete portable vault copy, clear failure/cancellation outcomes, and preservation of existing destination bytes. The managed directory defined by D-020 is the portable source of truth; app-data databases and preview caches live outside the vault and are not inputs.
+
+**Alternatives:** Copy the live SQLite database, overwrite an existing destination, skip linked or unreadable entries, or write a partially built ZIP directly to its final name. These lose portability or hide incomplete backups.
+
+**Cross-platform impact:** Rust constructs ZIP names from validated path components and uses ZIP64 for large files. Fedora and Windows 11 use the same archive layout; Windows-compatible component and case collision checks can reject a vault that exists on Fedora but cannot be safely restored on Windows. ZIP content is not an automatic restore operation.
+
+**Security impact:** Rust canonicalizes the selected vault and destination parent, refuses destinations inside the vault, checks every entry as a regular file or directory without following links, and streams file bytes rather than loading them in memory. Export never writes vault files. Changes to source files during export can make a snapshot inconsistent; source metadata is checked around each copy and such an export fails.
+
+**Dependency decision:** Add the Rust `zip` crate with deflate support for streaming ZIP64 archives and `cap-std` for vault-scoped file opens. Existing dependencies do not write ZIP archives or provide a cross-platform scoped file handle; invoking a platform ZIP command would add inconsistent availability and subprocess exposure. These add local dependencies but no runtime network access.
+
+**Consequences:** The UI uses a Save As dialog, native progress events, and cancellation. Failure or cancellation removes the staged archive and leaves any existing destination untouched. A later restore workflow must review collision handling independently.
+
+## D-026 — Manual restore of vault archives
+
+**Status:** Accepted for M9 issue #37
+
+**Decision:** Syllex does not provide a built-in guided ZIP restore. The owner manually extracts an exported archive to a folder and selects that folder as a vault. The exporter in issue #18 does not implement extraction or overwrite behavior.
+
+**Cross-platform impact:** The same relative ZIP layout is produced on Fedora and Windows 11. The owner chooses an extraction location and can then select the resulting folder on either platform; cross-platform archive transfer still requires manual validation.
+
+**Security impact:** Syllex does not accept archive paths or write extracted files. Manual extraction is handled by the user's chosen tool, so this decision grants no new filesystem write capability or authority to overwrite an existing vault.
+
+**Consequences:** Issue #18 proves archive creation and safety; manual extraction and selection need acceptance evidence before issue #37 is considered complete.
+
 
 

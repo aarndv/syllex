@@ -9,6 +9,7 @@ pub mod portable;
 pub mod ppt_converter;
 pub mod study;
 pub mod vault;
+pub mod vault_export;
 pub mod watcher;
 
 #[tauri::command]
@@ -317,6 +318,7 @@ fn relink_companion_note(
 pub fn run() {
     tauri::Builder::default()
         .manage(watcher::WatchState::default())
+        .manage(vault_export::ExportState::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
@@ -353,7 +355,9 @@ pub fn run() {
             save_companion_recovery,
             list_unlinked_notes,
             open_unlinked_note,
-            relink_companion_note
+            relink_companion_note,
+            vault_export::export_vault_zip,
+            vault_export::cancel_vault_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

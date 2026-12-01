@@ -512,6 +512,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       {isSettingsOpen && (
         <SettingsModal
           settings={settings}
+          vaultPath={vaultPath}
           defaultVaultsRoot={defaultVaultsRoot}
           onUpdateSettings={setSettings}
           onSetDefaultVaultsRoot={handleSetDefaultVaultsRoot}

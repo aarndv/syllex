@@ -32,6 +32,8 @@ Issue #19 watcher checks run with `cargo test --lib watcher`. On each desktop, e
 
 Issue #17 migration tests run with `cargo test study --lib` in `src-tauri`. They cover populated and missing legacy data, repeat-safe migration, copied-vault references, changed source fingerprints, invalid portable paths, and case-only collisions within and across portable highlight and library keys. The collision test confirms a conflicting record and both original modules remain unchanged; Windows vault-copy behavior still requires manual validation.
 
+Issue #18 export tests run with `cargo test --lib vault_export` in `src-tauri`. They cover relative course and managed entries, empty archives, destination preservation and vault boundaries, case collisions, linked entries, cancellation, source changes, and a streamed multi-megabyte file. Manually export on Fedora and Windows 11; inspect ZIP contents for notes, cards, highlights, library overrides, absence of device-local app data, and `/`-separated names. Cancel during a large export and verify no destination is published. Check insufficient-space and unreadable-file errors, then manually extract to a new folder and select it as a vault; this is not a built-in restore workflow.
+
 ### Rust unit and integration tests
 
 Cover native behavior such as:
