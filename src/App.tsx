@@ -17,6 +17,7 @@ import { SidebarAcademicWidget } from "./components/SidebarAcademicWidget";
 import { SidebarTodoList } from "./components/SidebarTodoList";
 import { SidebarCountersWidget } from "./components/SidebarCountersWidget";
 import { QuickSearchModal, SearchResultItem } from "./components/QuickSearchModal";
+import { invalidatePdfIndex, reconcilePdfIndex } from "./utils/pdfSearch";
 import { SearchPreviewDrawer } from "./components/SearchPreviewDrawer";
 import { ConfirmDeleteModal, UndoToast } from "./components/ConfirmDeleteModal";
 import { RenameModal } from "./components/RenameModal";
@@ -106,6 +107,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     void listen<string>("vault-watch-error", (event) => { if (!cancelled) setError(event.payload); }).then((dispose) => { if (cancelled) dispose(); else unlistenError = dispose; });
     void listen<{ root: string; paths: string[] }>("vault-files-changed", (event) => {
       if (event.payload.root !== vaultPath) return;
+      invalidatePdfIndex(vaultPath, event.payload.paths);
       const active = activeNodeRef.current?.relative_path.replace(/\\/g, "/");
       if (active && event.payload.paths.some((path) => path.replace(/\\/g, "/") === active)) setChangedFile(active);
       void scanVault(vaultPath, true);
@@ -254,6 +256,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     try {
       const res = await invoke<VaultScanResult>("scan_vault", { path });
       if (requestId === scanRequestRef.current) {
+        reconcilePdfIndex(path, res.root_nodes);
         setScanResult(res);
       }
     } catch (err: unknown) {
@@ -417,12 +420,14 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [initialPdfState, setInitialPdfState] = useState<{
     page?: number;
     query?: string;
+    matchIndex?: number;
   } | null>(null);
 
   function handleSelectFileNode(
     node: VaultNode,
     targetPage?: number,
-    initialSearchQuery?: string
+    initialSearchQuery?: string,
+    matchIndex?: number
   ) {
     const isFile = typeof node.node_type === "object" && "File" in node.node_type;
     if (!isFile) return;
@@ -430,8 +435,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     const fileType = (node.node_type as { File: string }).File;
     if (fileType === "Pdf" || fileType === "Ppt" || fileType === "Pptx" || fileType === "Md") {
       setWorkspaceOpen(false);
+      if (targetPage && activeNode?.relative_path === node.relative_path) setReaderVersion((version) => version + 1);
       setActiveNode(node);
-      setInitialPdfState({ page: targetPage, query: initialSearchQuery });
+      setInitialPdfState({ page: targetPage, query: initialSearchQuery, matchIndex });
     } else {
       setError(`Viewing ${fileType} files is coming in later milestones.`);
     }
@@ -483,6 +489,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   async function handleSelectVaultPath(path: string) {
     try {
       const canonicalPath = await invoke<string>("set_selected_vault", { path });
+      invalidatePdfIndex();
       scanRequestRef.current++;
       setVaultPath(canonicalPath);
       setScanResult(null);
@@ -545,6 +552,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           allNodes={scanResult.root_nodes}
           initialPage={initialPdfState?.page}
           initialSearchQuery={initialPdfState?.query}
+          initialMatchIndex={initialPdfState?.matchIndex}
           onSelectNode={(n) => handleSelectFileNode(n)}
           onOpenBookmarkNode={(n, page) => {
             setInitialPdfState({ page, query: "" });
@@ -584,7 +592,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         onSelectResult={(item) => {
           setIsSearchOpen(false);
           if (item.matchType === "content" && item.targetPage) {
-            handleSelectFileNode(item.node, item.targetPage, item.searchQuery);
+            handleSelectFileNode(item.node, item.targetPage, item.searchQuery, item.matchIndex);
           } else {
             setSelectedSearchItem(item);
           }
@@ -597,7 +605,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         onOpenItem={(item) => {
           setSelectedSearchItem(null);
           if (item.node.node_type !== "Folder") {
-            handleSelectFileNode(item.node, item.targetPage, item.searchQuery);
+            handleSelectFileNode(item.node, item.targetPage, item.searchQuery, item.matchIndex);
           }
         }}
         onLocateOnBookshelf={() => {

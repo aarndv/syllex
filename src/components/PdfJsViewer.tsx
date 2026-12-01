@@ -9,6 +9,7 @@ import "pdfjs-dist/web/pdf_viewer.css";
 import { pdfjsLib } from "../utils/pdfInit";
 import type { Highlight, HighlightColor, HighlightFocus, HighlightRect } from "../types/highlight";
 import type { DocumentViewMode } from "./PdfViewer";
+import { mapTextHit } from "../utils/pdfHitMapping";
 
 interface PdfJsViewerProps {
   pdfDoc: pdfjsLib.PDFDocumentProxy;
@@ -26,6 +27,7 @@ interface PdfJsViewerProps {
   onCreateHighlight: (pageNumber: number, rects: HighlightRect[]) => void;
   onEraseHighlight: (id: string) => void;
   focusHighlight: HighlightFocus | null;
+  searchHit?: { pageNum: number; matchIndex: number; text: string } | null;
   sidebarVisible: boolean;
   sidebarWidth: number;
   sidebarDock: "left" | "right";
@@ -107,6 +109,7 @@ export function PdfJsViewer({
   onCreateHighlight,
   onEraseHighlight,
   focusHighlight,
+  searchHit,
   sidebarVisible,
   sidebarWidth,
   sidebarDock,
@@ -134,6 +137,8 @@ export function PdfJsViewer({
   const erasingHighlightsRef = useRef(erasingHighlights);
   const highlightColorRef = useRef(highlightColor);
   const focusHighlightRef = useRef(focusHighlight);
+  const searchHitRef = useRef(searchHit);
+  const scrolledSearchHitRef = useRef("");
   const onScaleChangeRef = useRef(onScaleChange);
 
   currentPageRef.current = currentPage;
@@ -148,6 +153,7 @@ export function PdfJsViewer({
   erasingHighlightsRef.current = erasingHighlights;
   highlightColorRef.current = highlightColor;
   focusHighlightRef.current = focusHighlight;
+  searchHitRef.current = searchHit;
   onScaleChangeRef.current = onScaleChange;
 
   const renderOverlays = () => {
@@ -180,6 +186,49 @@ export function PdfJsViewer({
         }));
       layer.replaceChildren(...fragments);
     }
+  };
+
+  const renderSearchHit = () => {
+    const viewerElement = viewerElementRef.current;
+    viewerElement?.querySelectorAll(".syllex-search-hit-layer").forEach((layer) => layer.remove());
+    const hit = searchHitRef.current;
+    if (!viewerElement || !hit) { scrolledSearchHitRef.current = ""; return false; }
+    const page = viewerElement.querySelector<HTMLElement>(`.page[data-page-number="${hit.pageNum}"]`);
+    const textLayer = page?.querySelector<HTMLElement>(".textLayer");
+    if (!page || !textLayer) return false;
+    const spans = [...textLayer.querySelectorAll<HTMLElement>(":scope > span")].filter((span) => !span.closest('[role="img"]'));
+    const segments = mapTextHit(spans.map((span) => span.textContent ?? ""), hit.matchIndex, hit.text.length);
+    if (!segments.length) return false;
+    const first = spans[segments[0].item]?.firstChild;
+    const lastSegment = segments[segments.length - 1];
+    const last = spans[lastSegment.item]?.firstChild;
+    if (!(first instanceof Text) || !(last instanceof Text)) return false;
+    const range = document.createRange();
+    range.setStart(first, Math.min(segments[0].start, first.length));
+    range.setEnd(last, Math.min(lastSegment.end, last.length));
+    if (range.toString().replace(/\s+/g, "").toLocaleLowerCase() !== hit.text.replace(/\s+/g, "").toLocaleLowerCase()) return false;
+    const pageRect = page.getBoundingClientRect();
+    const layer = document.createElement("div");
+    layer.className = "syllex-search-hit-layer";
+    for (const rect of range.getClientRects()) {
+      const clipped = clippedRect(rect, pageRect);
+      if (!clipped) continue;
+      const mark = document.createElement("span");
+      mark.className = "syllex-search-hit";
+      mark.style.left = `${clipped.x * 100}%`;
+      mark.style.top = `${clipped.y * 100}%`;
+      mark.style.width = `${clipped.width * 100}%`;
+      mark.style.height = `${clipped.height * 100}%`;
+      layer.appendChild(mark);
+    }
+    if (!layer.childElementCount) return false;
+    page.appendChild(layer);
+    const hitKey = `${hit.pageNum}:${hit.matchIndex}:${hit.text}`;
+    if (scrolledSearchHitRef.current !== hitKey) {
+      layer.firstElementChild?.scrollIntoView({ block: "center", inline: "nearest" });
+      scrolledSearchHitRef.current = hitKey;
+    }
+    return true;
   };
 
   useEffect(() => {
@@ -224,7 +273,8 @@ export function PdfJsViewer({
       onPageChangeRef.current(pageNumber);
       requestAnimationFrame(renderOverlays);
     };
-    const handlePageRendered = () => renderOverlays();
+    const handlePageRendered = () => { renderOverlays(); renderSearchHit(); };
+    const handleTextLayerRendered = () => { renderSearchHit(); };
     const observer = new MutationObserver((records) => {
       if (records.some((record) =>
         [...record.addedNodes].some((node) => node instanceof Element && (node.matches(".page") || !!node.querySelector(".page")))
@@ -242,6 +292,7 @@ export function PdfJsViewer({
     eventBus.on("pagesinit", handlePagesInit);
     eventBus.on("pagechanging", handlePageChanging);
     eventBus.on("pagerendered", handlePageRendered);
+    eventBus.on("textlayerrendered", handleTextLayerRendered);
     eventBus.on("scalechanging", handleScaleChanging);
     viewer.setDocument(pdfDoc);
     linkService.setDocument(pdfDoc);
@@ -265,6 +316,7 @@ export function PdfJsViewer({
       eventBus.off("pagesinit", handlePagesInit);
       eventBus.off("pagechanging", handlePageChanging);
       eventBus.off("pagerendered", handlePageRendered);
+      eventBus.off("textlayerrendered", handleTextLayerRendered);
       observer.disconnect();
       eventBus.off("scalechanging", handleScaleChanging);
       viewer.cleanup();
@@ -274,6 +326,24 @@ export function PdfJsViewer({
       if (viewerRef.current === viewer) viewerRef.current = null;
     };
   }, [continuous, pdfDoc]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer?.pdfDocument) return;
+    if (!searchHit) {
+      renderSearchHit();
+      return;
+    }
+    viewer.currentPageNumber = searchHit.pageNum;
+    viewer.scrollPageIntoView({ pageNumber: searchHit.pageNum });
+    let frame = 0;
+    let attempts = 0;
+    const focus = () => {
+      if (!renderSearchHit() && ++attempts < 90) frame = requestAnimationFrame(focus);
+    };
+    frame = requestAnimationFrame(focus);
+    return () => cancelAnimationFrame(frame);
+  }, [searchHit?.pageNum, searchHit?.matchIndex, searchHit?.text, continuous, pdfDoc]);
 
   useEffect(() => {
     const viewer = viewerRef.current;

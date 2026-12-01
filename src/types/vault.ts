@@ -7,6 +7,7 @@ export interface VaultNode {
   relative_path: string;
   node_type: VaultNodeType;
   size_bytes?: number;
+  modified_ms?: number;
   children: VaultNode[];
 }
 
