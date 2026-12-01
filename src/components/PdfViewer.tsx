@@ -44,6 +44,7 @@ interface PdfViewerProps {
   initialPage?: number;
   initialSearchQuery?: string;
   onSelectNode: (node: VaultNode) => void;
+  onOpenBookmarkNode: (node: VaultNode, page: number) => void;
   onAddFile: (folderRelPath?: string) => void;
   onRemoveItem: (relPath: string, isFolder: boolean) => void;
   onRenameItem?: (relPath: string, isFolder: boolean, currentName: string) => void;
@@ -51,6 +52,9 @@ interface PdfViewerProps {
   onOpenWorkspace: (page: number) => void;
   onClose: () => void;
 }
+
+interface PageBookmark { id: string; name: string; page_number: number }
+interface BookmarkGroup { module: string; status: "available" | "changed" | "missing"; items: PageBookmark[] }
 
 export type DocumentViewMode =
   | "original"
@@ -111,6 +115,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   initialPage,
   initialSearchQuery,
   onSelectNode,
+  onOpenBookmarkNode,
   onAddFile,
   onRemoveItem,
   onRenameItem,
@@ -156,6 +161,13 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   const [, setProgressError] = useErrorState();
   const [filterToast, setFilterToast] = useState<string | null>(null);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [bookmarkGroups, setBookmarkGroups] = useState<BookmarkGroup[]>([]);
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const [bookmarkName, setBookmarkName] = useState("");
+  const [editingBookmarkId, setEditingBookmarkId] = useState<string | null>(null);
+  const [editingBookmarkName, setEditingBookmarkName] = useState("");
+  const [bookmarkError, setBookmarkError] = useState<string | null>(null);
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [highlightEnabled, setHighlightEnabled] = useState(false);
   const [readingRulerEnabled, setReadingRulerEnabled] = useState(false);
   const [readingRulerSettingsOpen, setReadingRulerSettingsOpen] = useState(false);
@@ -206,6 +218,59 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   numPagesRef.current = numPages;
 
   const storageKey = `syllex_progress_${node.relative_path}`;
+
+  function findNode(nodes: VaultNode[], path: string): VaultNode | undefined {
+    for (const candidate of nodes) {
+      if (candidate.relative_path === path) return candidate;
+      const nested = findNode(candidate.children, path);
+      if (nested) return nested;
+    }
+    return undefined;
+  }
+
+  const refreshBookmarks = useCallback(async () => {
+    const groups = await invoke<BookmarkGroup[]>("list_bookmarks");
+    setBookmarkGroups(groups);
+    setBookmarkError(null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    invoke<BookmarkGroup[]>("list_bookmarks")
+      .then((groups) => { if (active) setBookmarkGroups(groups); })
+      .catch((cause: unknown) => { if (active) setBookmarkError(String(cause)); });
+    return () => { active = false; };
+  }, [vaultRoot, node.relative_path]);
+
+  async function changeBookmark(action: () => Promise<unknown>) {
+    if (bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      await action();
+      await refreshBookmarks();
+      setBookmarkName("");
+      setEditingBookmarkId(null);
+    } catch (cause) {
+      setBookmarkError(String(cause));
+    } finally {
+      setBookmarkBusy(false);
+    }
+  }
+
+  async function openBookmark(group: BookmarkGroup, bookmark: PageBookmark) {
+    try {
+      const page = await invoke<number>("resolve_bookmark", { module: group.module, id: bookmark.id });
+      const target = findNode(allNodes, group.module);
+      if (!target) throw new Error("Module is hidden or unavailable in the library. Restore or refresh it before opening this bookmark.");
+      if (group.module === node.relative_path) setCurrentPage(page);
+      else onOpenBookmarkNode(target, page);
+      setBookmarksOpen(false);
+      setBookmarkError(null);
+    } catch (cause) {
+      await refreshBookmarks().catch(() => {});
+      setBookmarkError(String(cause));
+    }
+  }
 
   useEffect(() => {
     if (previousDrawerOpenRef.current === isDrawerOpen) return;
@@ -890,6 +955,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </button>
             <OpenOriginalButton relativePath={node.relative_path} />
             <button type="button" className="toolbar-btn" onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}>Notes</button>
+            <button type="button" className="toolbar-btn" aria-expanded={bookmarksOpen} aria-controls="reader-bookmarks"
+              onClick={() => setBookmarksOpen((open) => !open)}>Bookmarks</button>
             <span className="doc-title" title={node.name}>{node.name}</span>
             {settings.showReadingFilterIndicator && (
               <button
@@ -1082,6 +1149,49 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           </div>
           </div>
         </header>
+
+        {bookmarksOpen && <section id="reader-bookmarks" className="reader-bookmarks" aria-label="Page bookmarks">
+          <div className="reader-bookmarks-heading">
+            <h2>Page bookmarks</h2>
+            <button type="button" onClick={() => { void refreshBookmarks().catch((cause: unknown) => setBookmarkError(String(cause))); }}>Refresh</button>
+          </div>
+          {bookmarkError && <p role="alert">{bookmarkError}</p>}
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            const name = bookmarkName.trim();
+            if (!name) return;
+            void changeBookmark(() => invoke("create_bookmark", {
+              module: node.relative_path,
+              bookmark: { id: crypto.randomUUID(), name, page_number: currentPage },
+            }));
+          }}>
+            <label htmlFor="bookmark-name">Name for page {currentPage}</label>
+            <input id="bookmark-name" value={bookmarkName} maxLength={120} required
+              onChange={(event) => setBookmarkName(event.target.value)} placeholder={`Page ${currentPage}`} />
+            <button type="submit" disabled={bookmarkBusy || loading || !!error || !pdfDoc || bookmarkGroups.some((group) => group.module === node.relative_path && group.status !== "available")}>Save bookmark</button>
+          </form>
+          {bookmarkGroups.length === 0 && <p>No bookmarks yet.</p>}
+          {bookmarkGroups.map((group) => <div key={group.module} className="reader-bookmark-group">
+            <h3>{group.module === node.relative_path ? "This module" : group.module}</h3>
+            {group.status !== "available" && <p role="status">{group.status === "missing" ? "Module missing" : "Module changed"}. These bookmarks are kept for recovery and cannot be opened.</p>}
+            <ul>{group.items.map((bookmark) => <li key={bookmark.id}>
+              {editingBookmarkId === bookmark.id ? <form onSubmit={(event) => {
+                event.preventDefault();
+                void changeBookmark(() => invoke("rename_bookmark", { module: group.module, id: bookmark.id, name: editingBookmarkName.trim() }));
+              }}>
+                <label htmlFor={`bookmark-edit-${bookmark.id}`}>Bookmark name</label>
+                <input id={`bookmark-edit-${bookmark.id}`} value={editingBookmarkName} maxLength={120} required onChange={(event) => setEditingBookmarkName(event.target.value)} />
+                <button type="submit" disabled={bookmarkBusy}>Save name</button>
+                <button type="button" onClick={() => setEditingBookmarkId(null)}>Cancel</button>
+              </form> : <>
+                <span>{bookmark.name} · Page {bookmark.page_number}</span>
+                {group.status === "available" && <button type="button" onClick={() => { void openBookmark(group, bookmark); }}>Open</button>}
+                {group.status === "available" && <button type="button" onClick={() => { setEditingBookmarkId(bookmark.id); setEditingBookmarkName(bookmark.name); }}>Rename</button>}
+                <button type="button" disabled={bookmarkBusy} onClick={() => { void changeBookmark(() => invoke("remove_bookmark", { module: group.module, id: bookmark.id })); }}>Remove</button>
+              </>}
+            </li>)}</ul>
+          </div>)}
+        </section>}
 
         {highlightEnabled && !loading && !error && pdfDoc && (
           <div className="pdf-highlight-palette" role="group" aria-label="Highlighter controls">

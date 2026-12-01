@@ -31,6 +31,7 @@ pub enum RecordKind {
     Cards,
     Study,
     Notes,
+    Bookmarks,
 }
 
 impl RecordKind {
@@ -39,6 +40,7 @@ impl RecordKind {
             Self::Cards => "cards.json",
             Self::Study => "study.json",
             Self::Notes => "notes.json",
+            Self::Bookmarks => "bookmarks.json",
         }
     }
 }

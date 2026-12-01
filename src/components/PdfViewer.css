@@ -35,6 +35,17 @@
   animation: pdfOverlayFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.reader-bookmarks { max-height: 35vh; overflow: auto; padding: 0.8rem 1rem; background: #fbf9f4; color: #1b3627; border-bottom: 1px solid #b9c8b9; }
+.reader-bookmarks-heading { display: flex; align-items: center; gap: 1rem; }
+.reader-bookmarks h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+.reader-bookmarks h3 { font-size: 0.9rem; margin: 0.7rem 0 0.3rem; }
+.reader-bookmarks form, .reader-bookmarks li { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.reader-bookmarks ul { margin: 0; padding-left: 1.3rem; }
+.reader-bookmarks li { margin: 0.3rem 0; }
+.reader-bookmarks input { max-width: 17rem; padding: 0.3rem; }
+.reader-bookmarks button { padding: 0.3rem 0.5rem; cursor: pointer; }
+.reader-bookmarks :is(button, input):focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
+
 /* Collapsible & Resizable Drawer Sidebar */
 .pdf-drawer {
   width: 320px;
