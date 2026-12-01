@@ -16,8 +16,7 @@ import { SettingsModal, AppSettings, DEFAULT_SETTINGS } from "./components/Setti
 import { SidebarAcademicWidget } from "./components/SidebarAcademicWidget";
 import { SidebarTodoList } from "./components/SidebarTodoList";
 import { SidebarCountersWidget } from "./components/SidebarCountersWidget";
-import { QuickSearchModal, SearchResultItem } from "./components/QuickSearchModal";
-import { SearchPreviewDrawer } from "./components/SearchPreviewDrawer";
+import { QuickSearchModal } from "./components/QuickSearchModal";
 import { ConfirmDeleteModal, UndoToast } from "./components/ConfirmDeleteModal";
 import { RenameModal } from "./components/RenameModal";
 import { FlashcardsView } from "./components/FlashcardsView";
@@ -66,7 +65,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [isVaultManagerOpen, setIsVaultManagerOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
-  const [selectedSearchItem, setSelectedSearchItem] = useState<SearchResultItem | null>(null);
+  const [searchFolderTarget, setSearchFolderTarget] = useState<{ path: string } | null>(null);
   const [isSidebarHidden, setIsSidebarHidden] = useState<boolean>(() => {
     return localStorage.getItem(SIDEBAR_HIDDEN_STORAGE_KEY) === "true";
   });
@@ -275,6 +274,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       localStorage.removeItem(VAULT_STORAGE_KEY);
       setVaultPath(null);
       setScanResult(null);
+      setSearchFolderTarget(null);
       setActiveNode(null);
       setWorkspaceOpen(false);
       setWorkspaceState(EMPTY_WORKSPACE);
@@ -486,6 +486,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       scanRequestRef.current++;
       setVaultPath(canonicalPath);
       setScanResult(null);
+      setSearchFolderTarget(null);
       setActiveNode(null);
       setWorkspaceOpen(false);
       setWorkspaceState(EMPTY_WORKSPACE);
@@ -577,32 +578,22 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       )}
 
       <QuickSearchModal
+        key={vaultPath ?? "no-vault"}
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        rootNodes={scanResult?.root_nodes || []}
+        rootNodes={!loading && scanResult?.root_path === vaultPath ? scanResult.root_nodes : []}
         vaultRoot={vaultPath || ""}
+        vaultStatus={!vaultPath ? "unselected" : loading ? "loading" : scanResult?.root_path === vaultPath ? "ready" : "unavailable"}
         onSelectResult={(item) => {
           setIsSearchOpen(false);
-          if (item.matchType === "content" && item.targetPage) {
-            handleSelectFileNode(item.node, item.targetPage, item.searchQuery);
-          } else {
-            setSelectedSearchItem(item);
-          }
-        }}
-      />
-
-      <SearchPreviewDrawer
-        item={selectedSearchItem}
-        onClose={() => setSelectedSearchItem(null)}
-        onOpenItem={(item) => {
-          setSelectedSearchItem(null);
           if (item.node.node_type !== "Folder") {
             handleSelectFileNode(item.node, item.targetPage, item.searchQuery);
+          } else {
+            setWorkspaceOpen(false);
+            setActiveNode(null);
+            setActiveViewMode("bookshelf");
+            setSearchFolderTarget({ path: item.node.relative_path });
           }
-        }}
-        onLocateOnBookshelf={() => {
-          setSelectedSearchItem(null);
-          setActiveViewMode("bookshelf");
         }}
       />
 
@@ -884,6 +875,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               ) : activeViewMode === "bookshelf" ? (
                 <BookshelfView
                   nodes={scanResult.root_nodes}
+                  revealFolder={searchFolderTarget}
                   vaultRoot={vaultPath || ""}
                   onSelectFile={handleSelectFileNode}
                   onAddToWorkspace={handleAddToWorkspace}

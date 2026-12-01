@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { VaultNode } from "../types/vault";
 import { SearchIcon, CloseIcon, FolderIcon, FileIcon, BookIcon } from "./Icons";
 import { searchVaultPdfs } from "../utils/pdfSearch";
+import { rankCatalogItems } from "../utils/catalogSearch";
 import "./QuickSearchModal.css";
 
 export interface SearchResultItem {
@@ -20,6 +21,7 @@ interface QuickSearchModalProps {
   onClose: () => void;
   rootNodes: VaultNode[];
   vaultRoot: string;
+  vaultStatus: "unselected" | "loading" | "ready" | "unavailable";
   onSelectResult: (item: SearchResultItem) => void;
 }
 
@@ -28,26 +30,34 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
   onClose,
   rootNodes,
   vaultRoot,
+  vaultStatus,
   onSelectResult,
 }) => {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [pdfContentResults, setPdfContentResults] = useState<SearchResultItem[]>([]);
+  const [pdfResultsKey, setPdfResultsKey] = useState("");
   const [isSearchingPdfs, setIsSearchingPdfs] = useState<boolean>(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Focus input on modal open
   useEffect(() => {
     if (isOpen) {
+      const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setQuery("");
       setSelectedIndex(0);
       setPdfContentResults([]);
       setIsSearchingPdfs(false);
-      setTimeout(() => {
+      const focusTimer = window.setTimeout(() => {
         inputRef.current?.focus();
       }, 50);
+      return () => {
+        window.clearTimeout(focusTimer);
+        previousFocus?.focus();
+      };
     }
   }, [isOpen]);
 
@@ -87,61 +97,15 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
 
   // Synchronous title and folder results
   const titleResults = useMemo<SearchResultItem[]>(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      // Show default suggestions when empty
-      return allSearchableItems.slice(0, 8).map((item) => ({
-        ...item,
-        matchType: "filename" as const,
-        snippet: `Location: ${item.parentPath}`,
-      }));
-    }
-
     if (scope === "pdf-content") return [];
-
-    const results: SearchResultItem[] = [];
-    for (const item of allSearchableItems) {
-      const nameLower = item.node.name.toLowerCase();
-      const parentLower = item.parentPath.toLowerCase();
-
-      let extString = "";
-      if (typeof item.node.node_type === "object" && "File" in item.node.node_type) {
-        extString = item.node.node_type.File.toLowerCase();
-      } else {
-        extString = "folder";
-      }
-
-      if (nameLower.includes(q)) {
-        results.push({
-          node: item.node,
-          parentPath: item.parentPath,
-          matchType: "filename",
-          snippet: `Matches title in ${item.parentPath}`,
-        });
-      } else if (parentLower.includes(q)) {
-        results.push({
-          node: item.node,
-          parentPath: item.parentPath,
-          matchType: "folder",
-          snippet: `Located inside folder "${item.parentPath}"`,
-        });
-      } else if (extString.includes(q)) {
-        results.push({
-          node: item.node,
-          parentPath: item.parentPath,
-          matchType: "type",
-          snippet: `${extString.toUpperCase()} document in ${item.parentPath}`,
-        });
-      }
-    }
-
-    return results.slice(0, 20);
+    return rankCatalogItems(allSearchableItems, query, query.trim() ? 20 : 8);
   }, [query, allSearchableItems, scope]);
 
   // Asynchronous Deep PDF content search
   useEffect(() => {
+    setPdfContentResults([]);
     const q = query.trim();
-    if (!vaultRoot || !q || q.length < 2 || scope === "titles") {
+    if (!isOpen || vaultStatus !== "ready" || !vaultRoot || !q || q.length < 2 || allPdfNodes.length === 0 || scope === "titles") {
       setPdfContentResults([]);
       setIsSearchingPdfs(false);
       return;
@@ -163,6 +127,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             searchQuery: q,
           }));
           setPdfContentResults(formatted);
+          setPdfResultsKey(`${vaultRoot}\u0000${q}`);
           setIsSearchingPdfs(false);
         }
       } catch {
@@ -175,35 +140,47 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
       controller.abort();
       window.clearTimeout(searchTimeout);
     };
-  }, [query, vaultRoot, allPdfNodes, scope]);
+  }, [isOpen, query, vaultRoot, vaultStatus, allPdfNodes, scope]);
 
   // Combined Search Results
   const combinedResults = useMemo(() => {
+    const currentPdfResults = pdfResultsKey === `${vaultRoot}\u0000${query.trim()}` ? pdfContentResults : [];
     if (scope === "titles") return titleResults;
-    if (scope === "pdf-content") return pdfContentResults;
-    return [...titleResults, ...pdfContentResults];
-  }, [titleResults, pdfContentResults, scope]);
+    if (scope === "pdf-content") return currentPdfResults;
+    return [...titleResults, ...currentPdfResults];
+  }, [titleResults, pdfContentResults, pdfResultsKey, query, vaultRoot, scope]);
 
   // Reset selected index when results change
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query, scope, combinedResults.length]);
+  }, [query, scope, rootNodes, combinedResults.length]);
 
   // Keyboard navigation listener (Up / Down / Enter / Esc)
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       onClose();
+    } else if (e.key === "Tab") {
+      const focusable = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])"));
+      const edge = e.shiftKey ? focusable[0] : focusable[focusable.length - 1];
+      if (document.activeElement === edge) {
+        e.preventDefault();
+        (e.shiftKey ? focusable[focusable.length - 1] : focusable[0])?.focus();
+      }
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIndex((prev) =>
-        combinedResults.length > 0 ? (prev + 1) % combinedResults.length : 0
-      );
+      if (combinedResults.length) {
+        const next = e.target === inputRef.current ? 0 : (selectedIndex + 1) % combinedResults.length;
+        setSelectedIndex(next);
+        resultRefs.current[next]?.focus();
+      }
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((prev) =>
-        combinedResults.length > 0 ? (prev - 1 + combinedResults.length) % combinedResults.length : 0
-      );
-    } else if (e.key === "Enter") {
+      if (combinedResults.length) {
+        const next = e.target === inputRef.current ? combinedResults.length - 1 : (selectedIndex - 1 + combinedResults.length) % combinedResults.length;
+        setSelectedIndex(next);
+        resultRefs.current[next]?.focus();
+      }
+    } else if (e.key === "Enter" && e.target === inputRef.current) {
       e.preventDefault();
       if (combinedResults.length > 0 && combinedResults[selectedIndex]) {
         onSelectResult(combinedResults[selectedIndex]);
@@ -290,9 +267,19 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
         {/* Results List */}
         <div className="quick-search-results-list">
           {combinedResults.length === 0 ? (
-            <div className="search-empty-state">
-              {isSearchingPdfs ? (
+            <div className="search-empty-state" role="status">
+              {vaultStatus === "unselected" ? (
+                <p>Choose a vault to search its courses and modules.</p>
+              ) : vaultStatus === "loading" ? (
+                <p>Loading courses and modules...</p>
+              ) : vaultStatus === "unavailable" ? (
+                <p>This vault is unavailable. Check its location or permissions, then refresh the library.</p>
+              ) : rootNodes.length === 0 ? (
+                <p>This vault has no visible courses or modules to search.</p>
+              ) : isSearchingPdfs ? (
                 <p>Searching text inside multiple PDFs in your vault...</p>
+              ) : !query.trim() && scope === "pdf-content" ? (
+                <p>Type at least two characters to search PDF text.</p>
               ) : (
                 <>
                   <p>No matching results found for "{query}"</p>
@@ -322,12 +309,15 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
               }
 
               return (
-                <div
+                <button
+                  type="button"
                   key={`${item.node.relative_path}-${item.matchType}-${item.targetPage || 0}-${idx}`}
+                  ref={(element) => { resultRefs.current[idx] = element; }}
                   className={`search-result-item ${isSelected ? "selected" : ""} ${
                     isContentMatch ? "content-result" : ""
                   }`}
                   onClick={() => onSelectResult(item)}
+                  onFocus={() => setSelectedIndex(idx)}
                   onMouseEnter={() => setSelectedIndex(idx)}
                 >
                   <div className="result-icon-col">
@@ -349,15 +339,13 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
 
                     <div className="result-snippet-row">
                       {isContentMatch ? (
-                        <span className="result-content-snippet" title={item.snippet}>
-                          {item.snippet}
-                        </span>
+                        <><span className="result-path">{item.parentPath}</span><span aria-hidden="true"> · </span><span className="result-content-snippet" title={item.snippet}>{item.snippet}</span></>
                       ) : (
                         <span className="result-path">{item.parentPath}</span>
                       )}
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })
           )}

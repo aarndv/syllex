@@ -64,6 +64,8 @@ Cover critical workflows:
 
 Run on Fedora KDE and Windows 11 for:
 
+- Issue #27 Quick Search: on Fedora/WebKitGTK and Windows 11/WebView2, use a representative catalog with duplicate names in different courses, nested folders, PDF/presentation/Markdown modules, Unicode names, and a large course. Search exact names, prefixes, misspellings, folder paths, and file types; confirm exact title matches lead and every result shows its course/module location. Use Ctrl+K, Tab, Up/Down, Enter, and pointer selection; check screen-reader button names, focus rings, and that both methods open the same module or reveal and focus the same course. Switch vaults while the dialog is open and verify old results disappear. Check empty, missing, and inaccessible vaults, then restore access and refresh. Repeat disconnected from the network; source module bytes must remain unchanged.
+
 - Native dialogs
 - WebKitGTK versus WebView2 rendering
 - File watching

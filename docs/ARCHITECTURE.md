@@ -24,6 +24,7 @@ Course vault   App-data SQLite  LibreOffice
 
 - Navigation and presentation
 - Course and module lists
+- Offline Quick Search ranking over the current Rust-scanned catalog: exact title, title prefix, title substring, folder path, bounded edit-distance title/path, then file type. The first 20 matches are shown; module opening still uses validated native read/conversion commands.
 - PDF.js viewer integration
 - Flashcard editor, import preview, tag selection, and session-only review
 - Rendered Markdown companion-note editor and raw Markdown mode
