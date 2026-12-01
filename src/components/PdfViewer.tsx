@@ -956,7 +956,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               aria-label="Reader tools" aria-expanded={isToolsOpen}
               aria-controls={isToolsOpen ? toolsPanelId : undefined}
               onClick={() => setIsToolsOpen((open) => !open)}>
-              Tools <ChevronDownIcon size={14} />
+              Reader Tools <ChevronDownIcon size={14} />
             </button>
             {isToolsOpen && <div id={toolsPanelId} ref={toolsPanelRef} className="toolbar-tools-panel"
               role="group" aria-label="Reader tools">

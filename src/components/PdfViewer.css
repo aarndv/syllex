@@ -510,6 +510,17 @@ html[data-theme="light"] .pdf-highlight-palette {
   min-width: 0;
 }
 
+@media (max-width: 1000px) {
+  .toolbar-left {
+    flex-wrap: wrap;
+  }
+
+  .toolbar-left .doc-title {
+    flex: 1 1 100%;
+    order: -1;
+  }
+}
+
 .toolbar-center {
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -530,7 +541,7 @@ html[data-theme="light"] .pdf-highlight-palette {
   gap: 0.4rem;
   box-sizing: border-box;
   width: min(280px, calc(100% - 1.5rem));
-  max-height: min(70vh, 420px);
+  max-height: min(70vh, calc(100vh - 100% - 0.5rem));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0.65rem;
