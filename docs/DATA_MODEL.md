@@ -12,7 +12,7 @@ This document distinguishes the current implementation from the approved persona
 | Highlights | Platform app-data SQLite (`highlights.sqlite3`) | Versioned portable files in the managed vault-root directory |
 | Hidden items and display-name overrides | Platform app-data SQLite (`metadata.sqlite3`) | Versioned portable files in the managed vault-root directory |
 | Bookshelf folder order | Versioned `.syllex/folder-order.json` (or a marked `.syllex-N` directory if the name is occupied) | Portable vault data |
-| Flashcard decks and cards | Not implemented | Versioned portable files in the managed vault-root directory |
+| Flashcard decks and cards | Versioned `records/cards.json` in the managed vault-root directory | Versioned portable files in the managed vault-root directory |
 | Companion notes | Not implemented | One Markdown file per module in the managed vault-root directory |
 | Converted presentations and thumbnails | Application cache | Application cache; disposable and never transferred as study data |
 

@@ -24,6 +24,10 @@ Issue #23 Markdown safety has focused Node tests: `node --test tests/markdownSaf
 
 Issue #16 portable-store tests run with `cargo test portable --lib` in `src-tauri`. They cover unrelated `.syllex` collisions, copied-directory discovery, manifest versions, record backups and interrupted staging, symlink rejection, and portable module paths.
 
+M6 card and import checks run with `cargo test --lib cards`, `cargo test --lib card_io`, and `npm test`. Create, rename, and delete a deck; edit a card with a typed or suggested tag; reopen the vault; preview malformed and duplicate imports; cancel and confirm an import; export and reimport a card containing `\n` and `\\` escapes. Review a deck and a multi-tag set with shuffle on and off, then verify End, Restart all, and Retake missed. These checks should be repeated in Fedora and Windows packages.
+
+Issue #19 watcher checks run with `cargo test --lib watcher`. On each desktop, externally create, change, rename, and remove a module, then verify the library updates without losing the current reader view. Change an open document and use its Reload notice. Switch vaults and confirm the old vault no longer triggers refresh; verify manual Refresh remains available after a watcher failure.
+
 Issue #17 migration tests run with `cargo test study --lib` in `src-tauri`. They cover populated and missing legacy data, repeat-safe migration, copied-vault references, changed source fingerprints, and invalid portable paths.
 
 ### Rust unit and integration tests

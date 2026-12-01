@@ -249,6 +249,19 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn empty_vault_initializes_without_library_entries() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = ensure(root.path()).unwrap();
+        assert_eq!(dir.file_name().unwrap(), ".syllex");
+        assert!(dir.join(MANIFEST).is_file());
+        assert!(crate::vault::scan_vault(root.path())
+            .unwrap()
+            .root_nodes
+            .is_empty());
+        assert_eq!(ensure(root.path()).unwrap(), dir);
+    }
+
+    #[test]
     fn empty_and_colliding_vaults_initialize_and_copy() {
         let source = tempfile::tempdir().unwrap();
         fs::create_dir(source.path().join(".syllex")).unwrap();
@@ -356,5 +369,18 @@ mod tests {
             std::os::unix::fs::symlink(root.path().join("outside"), dir.join("records")).unwrap();
             assert!(read_record(root.path(), RecordKind::Study).is_err());
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_collision_is_left_untouched() {
+        let root = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(external.path(), root.path().join(".syllex")).unwrap();
+        let managed = ensure(root.path()).unwrap();
+        assert_eq!(managed.file_name().unwrap(), ".syllex-1");
+        assert!(root.path().join(".syllex").is_symlink());
+        assert!(fs::read_dir(external.path()).unwrap().next().is_none());
+        assert_eq!(ensure(root.path()).unwrap(), managed);
     }
 }

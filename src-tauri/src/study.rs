@@ -73,11 +73,23 @@ fn relative_existing(
             path.display()
         ));
     }
-    if path
-        .symlink_metadata()
-        .is_ok_and(|m| m.file_type().is_symlink())
-    {
-        return Err(format!("Referenced item is a link: {}", path.display()));
+    let relative_input = path.strip_prefix(&root).map_err(|_| {
+        format!(
+            "Referenced item is outside the selected vault: {}",
+            path.display()
+        )
+    })?;
+    let mut current = root.clone();
+    for part in relative_input.components() {
+        current.push(part);
+        if current
+            .symlink_metadata()
+            .map_err(|_| format!("Referenced item is missing: {}", path.display()))?
+            .file_type()
+            .is_symlink()
+        {
+            return Err(format!("Referenced item is a link: {}", path.display()));
+        }
     }
     if let Some(folder) = folder {
         if absolute.is_dir() != folder || (!folder && !absolute.is_file()) {
@@ -504,5 +516,35 @@ mod tests {
         .unwrap();
         let (data, _) = read(root.path()).unwrap().unwrap();
         assert!(data.highlights.is_empty() && data.library.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_parent_blocks_legacy_migration_without_touching_source() {
+        let root = tempfile::tempdir().unwrap();
+        let app_data = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("real")).unwrap();
+        std::fs::write(root.path().join("real/module.pdf"), b"original").unwrap();
+        std::os::unix::fs::symlink(root.path().join("real"), root.path().join("alias")).unwrap();
+        let metadata_db = app_data.path().join("metadata.sqlite3");
+        let db = Connection::open(&metadata_db).unwrap();
+        db.execute_batch("CREATE TABLE library_overrides(vault_root TEXT, relative_path TEXT, display_name TEXT, hidden INTEGER, is_folder INTEGER); PRAGMA user_version=2;").unwrap();
+        db.execute(
+            "INSERT INTO library_overrides VALUES (?1, 'alias/module.pdf', 'Alias', 1, 0)",
+            params![root.path().canonicalize().unwrap().to_string_lossy()],
+        )
+        .unwrap();
+        assert!(ensure_migrated(
+            root.path(),
+            &app_data.path().join("missing.sqlite3"),
+            &metadata_db
+        )
+        .is_err());
+        assert!(read(root.path()).unwrap().is_none());
+        assert_eq!(
+            std::fs::read(root.path().join("real/module.pdf")).unwrap(),
+            b"original"
+        );
+        assert!(metadata_db.exists());
     }
 }

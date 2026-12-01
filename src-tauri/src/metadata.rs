@@ -116,6 +116,19 @@ fn validated_item(vault_root: &str, relative_path: &str) -> Result<(String, Stri
         .join(relative)
         .canonicalize()
         .map_err(|_| "Item is unavailable".to_string())?;
+    // Library entries are discovered without following links. Reject aliases here too.
+    let mut current = root.clone();
+    for component in relative.components() {
+        current.push(component);
+        if current
+            .symlink_metadata()
+            .map_err(|_| "Item is unavailable".to_string())?
+            .file_type()
+            .is_symlink()
+        {
+            return Err("Linked items are not part of the selected vault library".to_string());
+        }
+    }
     if !item.starts_with(&root) || item == root {
         return Err("Item is outside the selected vault".to_string());
     }
@@ -506,5 +519,75 @@ mod tests {
             progress_at(&upgraded, Path::new("module.pdf")).unwrap(),
             Some(9)
         );
+    }
+
+    #[test]
+    fn library_changes_preserve_sources_and_path_based_progress() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = dir.path().join("vault");
+        std::fs::create_dir_all(vault.join("Course")).unwrap();
+        let module = vault.join("Course").join("lecture.pdf");
+        std::fs::write(&module, b"original module bytes").unwrap();
+        let outside = dir.path().join("outside.pdf");
+        std::fs::write(&outside, b"outside bytes").unwrap();
+        let root = vault.to_str().unwrap();
+        let module_relative = Path::new("Course")
+            .join("lecture.pdf")
+            .to_string_lossy()
+            .into_owned();
+
+        assert!(validated_item(root, "../outside.pdf").is_err());
+        assert!(validated_item(root, outside.to_str().unwrap()).is_err());
+        assert!(validated_item(root, "Course/lecture.pdf").is_ok());
+        assert!(validated_item(root, "Course").unwrap().2);
+
+        let db = open_at(&dir.path().join("metadata.sqlite3")).unwrap();
+        let canonical_module = module.canonicalize().unwrap();
+        db.execute(
+            "INSERT INTO reading_progress(document_path, last_page) VALUES (?1, 8)",
+            params![canonical_module.to_string_lossy()],
+        )
+        .unwrap();
+        let mut scan = crate::vault::scan_vault(&vault).unwrap();
+        let overrides = HashMap::from([(
+            module_relative.clone(),
+            (Some("Week One".to_string()), false),
+        )]);
+        apply_overrides_to_nodes(&mut scan.root_nodes, &overrides);
+        assert_eq!(scan.root_nodes[0].children[0].name, "Week One");
+        assert_eq!(
+            scan.root_nodes[0].children[0].relative_path,
+            module_relative
+        );
+
+        let mut hidden_module = crate::vault::scan_vault(&vault).unwrap();
+        apply_overrides_to_nodes(
+            &mut hidden_module.root_nodes,
+            &HashMap::from([(module_relative.clone(), (None, true))]),
+        );
+        assert!(hidden_module.root_nodes[0].children.is_empty());
+
+        let hidden = HashMap::from([("Course".to_string(), (None, true))]);
+        apply_overrides_to_nodes(&mut scan.root_nodes, &hidden);
+        assert!(scan.root_nodes.is_empty());
+        let mut restored = crate::vault::scan_vault(&vault).unwrap();
+        apply_overrides_to_nodes(&mut restored.root_nodes, &overrides);
+        assert_eq!(restored.root_nodes[0].children[0].name, "Week One");
+        assert_eq!(progress_at(&db, &canonical_module).unwrap(), Some(8));
+        assert_eq!(std::fs::read(&module).unwrap(), b"original module bytes");
+        assert!(module.exists());
+        assert_eq!(std::fs::read(&outside).unwrap(), b"outside bytes");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_items_are_not_editable_library_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = dir.path().join("vault");
+        std::fs::create_dir(&vault).unwrap();
+        std::fs::write(vault.join("module.pdf"), b"source").unwrap();
+        std::os::unix::fs::symlink(vault.join("module.pdf"), vault.join("alias.pdf")).unwrap();
+        assert!(validated_item(vault.to_str().unwrap(), "alias.pdf").is_err());
+        assert!(validated_item(vault.to_str().unwrap(), "module.pdf").is_ok());
     }
 }
