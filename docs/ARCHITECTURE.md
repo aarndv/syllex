@@ -53,7 +53,7 @@ An identifiable, collision-safe Syllex directory at the selected vault root stor
 
 ### Application cache
 
-Stores disposable generated artifacts such as PowerPoint-to-PDF previews and PDF thumbnails. Cache entries may be rebuilt from their sources.
+Stores disposable generated artifacts such as PowerPoint-to-PDF previews and PDF thumbnails. Cache entries may be rebuilt from their sources. Settings reports and clears only recognized generated presentation PDFs in the platform app cache; the clear action waits for active conversions and leaves original modules and app-data records untouched on Fedora and Windows.
 
 ## Module boundaries
 

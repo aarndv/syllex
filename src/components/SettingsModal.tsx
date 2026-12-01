@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { reportError } from "../utils/errorNotifications";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderIcon, CloseIcon, CheckIcon } from "./Icons";
@@ -78,6 +79,7 @@ export const READING_FILTER_OPTIONS = [
 
 const ACADEMIC_STORAGE_KEY = "syllex_academic_tracker_data";
 type SettingsCategory = "appearance" | "greetings" | "reading" | "academic" | "storage";
+interface CacheSummary { bytes: number; files: number; failed: number }
 
 interface AcademicData {
   midtermDate: string;
@@ -127,6 +129,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [localVaultsRoot, setLocalVaultsRoot] = useState(defaultVaultsRoot);
   const [savedVaultsRoot, setSavedVaultsRoot] = useState(defaultVaultsRoot);
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>("appearance");
+  const [cache, setCache] = useState<CacheSummary | null>(null);
+  const [cacheBusy, setCacheBusy] = useState(false);
+  const [cacheMessage, setCacheMessage] = useState("");
+
+  useEffect(() => {
+    if (activeCategory !== "storage") return;
+    let active = true;
+    invoke<CacheSummary>("preview_cache_summary")
+      .then((value) => { if (active) setCache(value); })
+      .catch((error) => { if (active) setCacheMessage(`Could not inspect preview cache: ${error}`); });
+    return () => { active = false; };
+  }, [activeCategory]);
+
+  async function clearCache() {
+    setCacheBusy(true);
+    setCacheMessage("Clearing preview cache…");
+    try {
+      const result = await invoke<CacheSummary>("clear_preview_cache");
+      const remaining = await invoke<CacheSummary>("preview_cache_summary");
+      setCache(remaining);
+      setCacheMessage(result.failed ? `Could not clear ${result.failed} cache entries. ${remaining.files} previews remain.`
+        : `Cleared ${result.files} previews. Open presentations again to rebuild them.`);
+    } catch (error) { setCacheMessage(`Could not clear preview cache: ${error}`); }
+    finally { setCacheBusy(false); }
+  }
 
   const settingsChanged = JSON.stringify(localSettings) !== JSON.stringify(savedSettings);
   const academicChanged = JSON.stringify(academicData) !== JSON.stringify(savedAcademicData);
@@ -533,6 +560,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {localVaultsRoot ? localVaultsRoot : "No default folder selected"}
               </span>
             </div>
+          </section>
+          <section className="settings-section">
+            <div className="section-title-row"><h4 className="setting-label">Presentation preview cache</h4>
+              <button type="button" className="settings-choose-btn" disabled={cacheBusy || !cache?.files} onClick={clearCache}>Clear previews</button>
+            </div>
+            <p className="settings-field-help">{cache ? `${cache.files} previews · ${(cache.bytes / 1048576).toFixed(1)} MiB` : "Checking cache…"}</p>
+            <p className="settings-field-help">Only generated presentation previews are removed. Open presentations stay available and cleared previews rebuild when opened again.</p>
+            {cacheMessage && <p className="settings-field-help" role="status">{cacheMessage}</p>}
           </section>
           </>}
         </div>
