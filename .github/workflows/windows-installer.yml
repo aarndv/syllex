@@ -20,7 +20,16 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: npm run tauri build -- --bundles nsis
+      - run: npm run tauri build -- --no-bundle
+      - name: Bundle NSIS installer
+        shell: pwsh
+        run: |
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            npm run tauri bundle -- --bundles nsis
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+          }
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: syllex-windows-installer
