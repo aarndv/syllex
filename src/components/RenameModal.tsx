@@ -1,3 +1,4 @@
+import { useErrorState } from "../utils/errorNotifications";
 import React, { useState, useEffect, useRef } from "react";
 import { FolderIcon, FileIcon, PencilIcon, CloseIcon } from "./Icons";
 import "./RenameModal.css";
@@ -18,7 +19,7 @@ export const RenameModal: React.FC<RenameModalProps> = ({
   onCancel,
 }) => {
   const [nameInput, setNameInput] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -141,11 +142,6 @@ export const RenameModal: React.FC<RenameModalProps> = ({
               <p>The file or folder name on disk will stay the same.</p>
             </div>
 
-            {error && (
-              <div className="rename-error-banner" role="alert">
-                <span>{error}</span>
-              </div>
-            )}
           </div>
 
           <footer className="modal-footer rename-modal-footer">

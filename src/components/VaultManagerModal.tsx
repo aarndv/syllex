@@ -1,3 +1,4 @@
+import { useErrorState } from "../utils/errorNotifications";
 import React, { useState, useEffect } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
@@ -23,7 +24,7 @@ export const VaultManagerModal: React.FC<VaultManagerModalProps> = ({
 }) => {
   const [subvaults, setSubvaults] = useState<VaultSummary[]>([]);
   const [loadingSubvaults, setLoadingSubvaults] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useErrorState();
 
   useEffect(() => {
     if (defaultVaultsRoot) {
@@ -68,7 +69,7 @@ export const VaultManagerModal: React.FC<VaultManagerModalProps> = ({
     let parentFolder = defaultVaultsRoot;
 
     if (!parentFolder) {
-      alert("Please select a default parent folder where your new vault will be created.");
+      setError("Please select a default parent folder where your new vault will be created.");
       const selected = await open({
         directory: true,
         multiple: false,
@@ -125,11 +126,6 @@ export const VaultManagerModal: React.FC<VaultManagerModalProps> = ({
         </header>
 
         <div className="vault-manager-body">
-          {error && (
-            <div className="modal-error-banner">
-              <p><strong>Error:</strong> {error}</p>
-            </div>
-          )}
 
           {/* Default Storage Location Section */}
           <section className="manager-section default-root-section">

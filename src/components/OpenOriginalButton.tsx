@@ -1,8 +1,9 @@
+import { useErrorState } from "../utils/errorNotifications";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 export function OpenOriginalButton({ relativePath, className = "toolbar-btn" }: { relativePath: string; className?: string }) {
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useErrorState();
   const [opening, setOpening] = useState(false);
   useEffect(() => { setError(null); setOpening(false); }, [relativePath]);
 
@@ -22,6 +23,5 @@ export function OpenOriginalButton({ relativePath, className = "toolbar-btn" }: 
     <button type="button" className={className} onClick={() => { void open(); }} disabled={opening}>
       Open Original
     </button>
-    {error && <span role="alert" className="open-original-error">{error}</span>}
   </span>;
 }

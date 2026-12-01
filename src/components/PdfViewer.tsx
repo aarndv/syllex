@@ -1,3 +1,4 @@
+import { useErrorState } from "../utils/errorNotifications";
 import React, { useEffect, useId, useRef, useState, useMemo, useCallback } from "react";
 import { pdfjsLib, getPdfDocumentParams } from "../utils/pdfInit";
 import { invoke } from "@tauri-apps/api/core";
@@ -148,8 +149,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   });
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingMessage, setLoadingMessage] = useState<string>("Loading document...");
-  const [error, setError] = useState<string | null>(null);
-  const [progressError, setProgressError] = useState<string | null>(null);
+  const [error, setError] = useErrorState();
+  const [, setProgressError] = useErrorState();
   const [filterToast, setFilterToast] = useState<string | null>(null);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [highlightEnabled, setHighlightEnabled] = useState(false);
@@ -166,7 +167,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     const saved = localStorage.getItem(HIGHLIGHT_COLOR_STORAGE_KEY);
     return HIGHLIGHT_COLORS.find((color) => color.id === saved)?.id ?? "gold";
   });
-  const [highlightError, setHighlightError] = useState<string | null>(null);
+  const [, setHighlightError] = useErrorState();
   const [highlightToast, setHighlightToast] = useState<{ kind: "saved" | "erased"; highlight: Highlight } | null>(null);
   const [selectedHighlightId, setSelectedHighlightId] = useState<string | null>(null);
   const [focusHighlight, setFocusHighlight] = useState<HighlightFocus | null>(null);
@@ -1197,8 +1198,6 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               <span className="toast-shortcut-badge">Press 'D' to cycle</span>
             </div>
           )}
-          {highlightError && <div className="pdf-highlight-error" role="alert">{highlightError}</div>}
-          {progressError && <div className="pdf-highlight-error" role="alert">{progressError}</div>}
           {highlightToast && (
             <div className="pdf-highlight-toast" role="status" aria-live="polite">
               <span>Highlight {highlightToast.kind === "saved" ? "saved" : "erased"}</span>
@@ -1218,7 +1217,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
 
           {error && (
             <div className="pdf-error">
-              <p><strong>Error loading document:</strong> {error}</p>
+              <p>Document unavailable.</p>
               <OpenOriginalButton relativePath={node.relative_path} />
             </div>
           )}

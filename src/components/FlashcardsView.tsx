@@ -1,3 +1,4 @@
+import { useErrorState } from "../utils/errorNotifications";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -24,7 +25,7 @@ export function FlashcardsView({ vaultRoot, nodes }: { vaultRoot: string; nodes:
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Card | null>(null);
   const [deckName, setDeckName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState();
   const [saving, setSaving] = useState(false);
   const [loadVersion, setLoadVersion] = useState(0);
   const [separator, setSeparator] = useState("|");
@@ -99,13 +100,16 @@ export function FlashcardsView({ vaultRoot, nodes }: { vaultRoot: string; nodes:
       if (!path) return;
       const rows = await invoke<PreviewRow[]>("preview_card_import", { path, separator });
       const seen = new Set(selected.cards.map((card) => `${card.question}\u0000${card.answer}`));
-      setPreview(rows.map((row) => {
+      const checkedRows = rows.map((row) => {
         const key = `${row.question}\u0000${row.answer}`;
         const duplicate = !row.error && seen.has(key);
         if (!row.error) seen.add(key);
         return { ...row, error: row.error || (duplicate ? "Duplicate question and answer" : null) };
-      }));
-      setError(null);
+      });
+      setPreview(checkedRows);
+      const invalidRows = checkedRows.filter((row) => row.error);
+      if (invalidRows.length) setError(invalidRows.map((row) => `Line ${row.line}: ${row.error}`).join("\n"));
+      else setError(null);
     } catch (err) { setError(String(err)); }
   }
 
@@ -127,7 +131,6 @@ export function FlashcardsView({ vaultRoot, nodes }: { vaultRoot: string; nodes:
 
   return <section className="flashcards-view" aria-label="Flashcards">
     <h2>Flashcards</h2>
-    {error && <p className="flashcards-error" role="alert">{error}</p>}
     {!snapshot ? <div><p>{error ? "Cards could not be loaded. The saved file remains available for recovery." : "Loading cards…"}</p><button type="button" onClick={() => setLoadVersion((value) => value + 1)}>Retry loading cards</button></div> : <>
       <div className="flashcards-layout">
         <aside aria-label="Decks">
@@ -170,7 +173,7 @@ export function FlashcardsView({ vaultRoot, nodes }: { vaultRoot: string; nodes:
               <button type="button" onClick={() => void importFile()}>Choose file and preview</button>
               <button type="button" onClick={() => void exportDeck()}>Export this deck</button>
               {preview && <div role="region" aria-label="Import preview"><h5>Import preview: {preview.length} cards</h5>
-                <ul>{preview.map((row) => <li key={row.line}>Line {row.line}: {row.question} → {row.answer}{row.tag ? ` [${row.tag}]` : ""}{row.error && <strong role="alert"> — {row.error}</strong>}</li>)}</ul>
+                <ul>{preview.map((row) => <li key={row.line}>Line {row.line}: {row.question} → {row.answer}{row.tag ? ` [${row.tag}]` : ""}</li>)}</ul>
                 <button type="button" disabled={saving || preview.length === 0 || preview.some((row) => row.error)} onClick={() => void confirmImport()}>Import into {selected.name}</button>
                 <button type="button" onClick={() => setPreview(null)}>Cancel import</button>
               </div>}

@@ -1,6 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { ErrorPopupHost } from "./components/ErrorPopupHost";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 
 async function start() {
   const useBrowserMockVault =
@@ -15,7 +17,8 @@ async function start() {
 
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
-      <App startInVault={useBrowserMockVault} />
+      <AppErrorBoundary><App startInVault={useBrowserMockVault} /></AppErrorBoundary>
+      <ErrorPopupHost />
     </React.StrictMode>,
   );
 }

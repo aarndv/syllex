@@ -1,3 +1,4 @@
+import { useErrorState } from "../utils/errorNotifications";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { pdfjsLib, getPdfDocumentParams } from "../utils/pdfInit";
@@ -471,8 +472,8 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [highlightError, setHighlightError] = useState<string | null>(null);
+  const [error, setError] = useErrorState();
+  const [, setHighlightError] = useErrorState();
   const [highlightToast, setHighlightToast] = useState<{ kind: "saved" | "erased"; highlight: Highlight } | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [optionsSection, setOptionsSection] = useState<"view" | "ruler">("view");
@@ -723,15 +724,14 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
       </div>
     </header>
     <div className="workspace-pane-reading" onWheel={handleReadingWheel}>
-      {(highlightError || highlightToast) && <div className="workspace-highlight-feedback">
-        {highlightError && <p className="workspace-highlight-error" role="alert">{highlightError}</p>}
+      {highlightToast && <div className="workspace-highlight-feedback">
         {highlightToast && <div className="workspace-highlight-toast" role="status">
           Highlight {highlightToast.kind === "saved" ? "saved" : "erased"}
           <button type="button" onClick={() => { void undoHighlight(); }}>Undo</button>
         </div>}
       </div>}
       {loading && <p className="workspace-pane-message" role="status">Loading module…</p>}
-      {error && <p className="workspace-pane-message error" role="alert">{error}</p>}
+      {error && <p className="workspace-pane-message">Module unavailable. Try reopening this view.</p>}
       {!loading && !error && pdfDoc && <PdfJsViewer
         pdfDoc={pdfDoc} currentPage={pane.page} zoom={pane.zoom} isFitWidth={pane.fitWidth} isFitHeight={pane.fitHeight}
         continuous={pane.continuous} viewMode={pane.viewMode} onPageChange={(page) => onUpdate({ page })}

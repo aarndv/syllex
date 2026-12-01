@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { reportError } from "../utils/errorNotifications";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderIcon, CloseIcon, CheckIcon } from "./Icons";
 import "./SettingsModal.css";
@@ -175,7 +176,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         setLocalVaultsRoot(selected);
       }
     } catch (err) {
-      console.error("Failed to select default folder:", err);
+      reportError(err instanceof Error ? err.message : "Could not select the default folder.");
     }
   }
 
