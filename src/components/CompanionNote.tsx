@@ -24,6 +24,7 @@ function FormattedEditor({ content, onChange, currentPage, onBind, onFollow }: {
     onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
   });
   if (!editor) return null;
+  const activeEditor = editor;
   function addLink() {
     const input = window.prompt("Link URL (https, http, or mailto):");
     if (!input) return;
@@ -35,9 +36,9 @@ function FormattedEditor({ content, onChange, currentPage, onBind, onFollow }: {
     if (!href) return;
     try {
       await onBind();
-      const selected = !editor.state.selection.empty;
-      if (selected) editor.chain().focus().setLink({ href }).run();
-      else editor.chain().focus().insertContent({ type: "text", text: `Page ${currentPage}`, marks: [{ type: "link", attrs: { href } }] }).run();
+      const selected = !activeEditor.state.selection.empty;
+      if (selected) activeEditor.chain().focus().setLink({ href }).run();
+      else activeEditor.chain().focus().insertContent({ type: "text", text: `Page ${currentPage}`, marks: [{ type: "link", attrs: { href } }] }).run();
     } catch { /* The parent shows the binding error. */ }
   }
   return <div className="companion-formatted">
