@@ -58,6 +58,18 @@ pub fn validated_module(root: &Path, relative_path: &str) -> Result<PathBuf, Str
         .join(relative)
         .canonicalize()
         .map_err(|_| "Original file is missing. Refresh the vault and try again".to_string())?;
+    let mut current = root.clone();
+    for component in relative.components() {
+        current.push(component);
+        if current
+            .symlink_metadata()
+            .map_err(|_| "Original file is missing. Refresh the vault and try again".to_string())?
+            .file_type()
+            .is_symlink()
+        {
+            return Err("Linked files are not part of the selected vault library".into());
+        }
+    }
     if !file.starts_with(&root) || !file.is_file() {
         return Err("Module path must be a file inside the selected vault".into());
     }
@@ -104,7 +116,7 @@ mod tests {
             std::fs::write(root.path().join(name), b"unchanged").unwrap();
             assert_eq!(
                 validated_module(root.path(), name).unwrap(),
-                root.path().join(name)
+                root.path().join(name).canonicalize().unwrap()
             );
         }
         assert!(validated_module(root.path(), "../notes.md").is_err());
@@ -125,6 +137,13 @@ mod tests {
         )
         .unwrap();
         assert!(validated_module(root.path(), "linked.pdf").is_err());
+        std::fs::write(root.path().join("inside.pdf"), b"unchanged").unwrap();
+        std::os::unix::fs::symlink(
+            root.path().join("inside.pdf"),
+            root.path().join("alias.pdf"),
+        )
+        .unwrap();
+        assert!(validated_module(root.path(), "alias.pdf").is_err());
     }
 
     #[test]

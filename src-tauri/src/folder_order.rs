@@ -26,7 +26,9 @@ pub fn is_managed_dir(path: &Path) -> bool {
 
 pub fn managed_dir(root: &Path, create: bool) -> Result<Option<PathBuf>, String> {
     let entries = fs::read_dir(root).map_err(|_| "Could not inspect vault data".to_string())?;
-    let mut entries: Vec<_> = entries.flatten().collect();
+    let mut entries: Vec<_> = entries
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| "Could not inspect vault data".to_string())?;
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         if entry.file_name().to_string_lossy().starts_with(".syllex") && is_owned(&entry.path()) {

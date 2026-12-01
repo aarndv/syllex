@@ -27,6 +27,7 @@ walkdir = "2.5"
 sha2 = "0.10"
 rusqlite = { version = "0.40.1", features = ["bundled"] }
 tempfile = "3.10"
+notify = "8"
 
 [dev-dependencies]
 

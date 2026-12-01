@@ -1,3 +1,5 @@
+pub mod card_io;
+pub mod cards;
 pub mod folder_order;
 pub mod highlights;
 pub mod metadata;
@@ -7,6 +9,19 @@ pub mod portable;
 pub mod ppt_converter;
 pub mod study;
 pub mod vault;
+pub mod watcher;
+
+#[tauri::command]
+fn watch_selected_vault(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, watcher::WatchState>,
+) -> Result<(), String> {
+    if let Some(root) = metadata::selected_vault(&app)? {
+        watcher::start(&app, &state, std::path::Path::new(&root))
+    } else {
+        watcher::stop(&state)
+    }
+}
 
 #[tauri::command]
 fn scan_vault(app: tauri::AppHandle, path: String) -> Result<vault::VaultScanResult, String> {
@@ -24,6 +39,57 @@ fn scan_vault(app: tauri::AppHandle, path: String) -> Result<vault::VaultScanRes
         scan.warnings.push(format!("Library study data: {error}"));
     }
     Ok(scan)
+}
+
+#[tauri::command]
+fn get_cards(app: tauri::AppHandle) -> Result<cards::CardSnapshot, String> {
+    let root = metadata::selected_vault(&app)?.ok_or("No vault is selected")?;
+    cards::read(std::path::Path::new(&root))
+}
+
+#[tauri::command]
+fn save_cards(
+    app: tauri::AppHandle,
+    data: cards::CardData,
+    expected_revision: Option<String>,
+) -> Result<String, String> {
+    let root = metadata::selected_vault(&app)?.ok_or("No vault is selected")?;
+    cards::save(
+        std::path::Path::new(&root),
+        data,
+        expected_revision.as_deref(),
+    )
+}
+
+#[tauri::command]
+fn preview_card_import(
+    path: String,
+    separator: String,
+) -> Result<Vec<card_io::PreviewRow>, String> {
+    card_io::preview_file(std::path::Path::new(&path), &separator)
+}
+
+#[tauri::command]
+fn export_deck_cards(
+    app: tauri::AppHandle,
+    deck_id: String,
+    path: String,
+    separator: String,
+) -> Result<(), String> {
+    let root = metadata::selected_vault(&app)?.ok_or("No vault is selected")?;
+    let snapshot = cards::read(std::path::Path::new(&root))?;
+    let deck = snapshot
+        .data
+        .decks
+        .iter()
+        .find(|deck| deck.id == deck_id)
+        .ok_or("Deck is unavailable")?;
+    card_io::export_file(
+        std::path::Path::new(&root),
+        std::path::Path::new(&path),
+        &separator,
+        &deck.cards,
+    )
 }
 
 #[tauri::command]
@@ -240,9 +306,15 @@ fn relink_companion_note(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(watcher::WatchState::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            get_cards,
+            watch_selected_vault,
+            save_cards,
+            preview_card_import,
+            export_deck_cards,
             scan_vault,
             add_module_to_vault,
             read_module_bytes,

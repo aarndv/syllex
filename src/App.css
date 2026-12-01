@@ -1508,3 +1508,4 @@ body {
 }
 
 
+.file-changed-notice { position: fixed; z-index: 10000; right: 1rem; top: 5rem; max-width: 24rem; box-shadow: 0 8px 30px #0005; }

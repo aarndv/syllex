@@ -12,7 +12,9 @@ Cover pure frontend logic such as:
 - Import preview summaries
 - Error mapping
 
-No frontend unit-test runner is currently configured. Until one is added, `npm run build` provides TypeScript and production-bundle verification but does not replace behavioral viewer tests.
+Run `npm test` after `npm ci` to execute the Vitest React interaction suite and the existing Node built-in logic tests. The suite runs locally without network access once dependencies are installed. `npm run build` checks TypeScript and the production bundle separately.
+
+Vitest uses jsdom and mocked Tauri calls for bookshelf keyboard activation and reading-position labels. The Node suite covers academic calendar dates and other pure frontend logic. Native webview rendering and full PDF interactions still require the manual checks below.
 
 Issue #38 layout operations, tile geometry, and divider ratios have focused Node built-in tests: `node --test tests/workspaceLayout.test.mjs`. Workspace panes stay mounted under stable keys while their tile positions change, avoiding a module reload on rearrangement. Workspace highlighting reuses the full reader's native highlight commands and PDF overlay. Desktop drag, highlighting, keyboard, PDF.js, and platform rendering still require manual validation.
 
@@ -23,6 +25,10 @@ Issue #11 tree navigation has focused Node built-in tests: `node --test tests/tr
 Issue #23 Markdown safety has focused Node tests: `node --test tests/markdownSafety.test.mjs`. Native path, encoding, and read-only behavior is covered by `cargo test original --lib` in `src-tauri`.
 
 Issue #16 portable-store tests run with `cargo test portable --lib` in `src-tauri`. They cover unrelated `.syllex` collisions, copied-directory discovery, manifest versions, record backups and interrupted staging, symlink rejection, and portable module paths.
+
+M6 card and import checks run with `cargo test --lib cards`, `cargo test --lib card_io`, and `npm test`. Create, rename, and delete a deck; edit a card with a typed or suggested tag; reopen the vault; preview malformed and duplicate imports; cancel and confirm an import; export and reimport a card containing `\n` and `\\` escapes. Review a deck and a multi-tag set with shuffle on and off, then verify End, Restart all, and Retake missed. These checks should be repeated in Fedora and Windows packages.
+
+Issue #19 watcher checks run with `cargo test --lib watcher`. On each desktop, externally create, change, rename, and remove a module, then verify the library updates without losing the current reader view. Change an open document and use its Reload notice. Switch vaults and confirm the old vault no longer triggers refresh; verify manual Refresh remains available after a watcher failure.
 
 Issue #17 migration tests run with `cargo test study --lib` in `src-tauri`. They cover populated and missing legacy data, repeat-safe migration, copied-vault references, changed source fingerprints, and invalid portable paths.
 
@@ -131,7 +137,7 @@ Never commit real student modules or personal flashcard data as fixtures.
 
 Development checks run locally on Fedora. CI must compile and test the Windows target before merging. Platform-sensitive milestones still require periodic manual testing of packaged builds on the Windows 11 PC.
 
-The Windows pull-request workflow in `.github/workflows/windows-checks.yml` runs the frontend build, workspace layout tests, Rust formatting and tests, and a native Tauri compile without packaging. A green workflow does not replace the Fedora/WebKitGTK and Windows 11/WebView2 desktop smoke tests above.
+The Windows pull-request workflow in `.github/workflows/windows-checks.yml` runs the frontend build, all frontend tests through `npm test`, Rust formatting and tests, and a native Tauri compile without packaging. A green workflow does not replace the Fedora/WebKitGTK and Windows 11/WebView2 desktop smoke tests above.
 
 ## Performance checks
 

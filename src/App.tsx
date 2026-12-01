@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, type WheelEvent } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { VaultScanResult, VaultNode } from "./types/vault";
 import { FileTree } from "./components/FileTree";
 import { BookshelfView } from "./components/BookshelfView";
@@ -18,6 +19,7 @@ import { QuickSearchModal, SearchResultItem } from "./components/QuickSearchModa
 import { SearchPreviewDrawer } from "./components/SearchPreviewDrawer";
 import { ConfirmDeleteModal, UndoToast } from "./components/ConfirmDeleteModal";
 import { RenameModal } from "./components/RenameModal";
+import { FlashcardsView } from "./components/FlashcardsView";
 import { LandingPad } from "./components/LandingPad";
 import { SyllexLogo } from "./components/SyllexLogo";
 import { toUserFacingError } from "./utils/userFacingError";
@@ -84,11 +86,35 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     name: string;
     timerId: number;
   } | null>(null);
-  const [activeViewMode, setActiveViewMode] = useState<"bookshelf" | "tree">("bookshelf");
+  const [activeViewMode, setActiveViewMode] = useState<"bookshelf" | "tree" | "flashcards">("bookshelf");
   const [showHiddenItems, setShowHiddenItems] = useState(false);
   const scanRequestRef = useRef(0);
+  const activeNodeRef = useRef<VaultNode | null>(null);
+  const [changedFile, setChangedFile] = useState<string | null>(null);
+  const [readerVersion, setReaderVersion] = useState(0);
   const mainContentRef = useRef<HTMLElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { activeNodeRef.current = activeNode; }, [activeNode]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    let unlistenError: (() => void) | undefined;
+    if (!vaultPath) { void invoke("watch_selected_vault").catch(() => {}); return; }
+    void listen<string>("vault-watch-error", (event) => { if (!cancelled) setError(event.payload); }).then((dispose) => { if (cancelled) dispose(); else unlistenError = dispose; });
+    void listen<{ root: string; paths: string[] }>("vault-files-changed", (event) => {
+      if (event.payload.root !== vaultPath) return;
+      const active = activeNodeRef.current?.relative_path.replace(/\\/g, "/");
+      if (active && event.payload.paths.some((path) => path.replace(/\\/g, "/") === active)) setChangedFile(active);
+      void scanVault(vaultPath, true);
+    }).then((dispose) => {
+      if (cancelled) { dispose(); return; }
+      unlisten = dispose;
+      return invoke("watch_selected_vault");
+    }).catch((err) => { if (!cancelled) setError(toUserFacingError(err, "watch this vault; use Refresh to update it manually")); });
+    return () => { cancelled = true; unlisten?.(); unlistenError?.(); };
+  }, [vaultPath]);
 
   useEffect(() => {
     if (!isPlusMenuOpen) return;
@@ -221,10 +247,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     return () => { mounted = false; };
   }, []);
 
-  async function scanVault(path: string) {
+  async function scanVault(path: string, silent = false) {
     const requestId = ++scanRequestRef.current;
-    setLoading(true);
-    setError(null);
+    if (!silent) { setLoading(true); setError(null); }
     try {
       const res = await invoke<VaultScanResult>("scan_vault", { path });
       if (requestId === scanRequestRef.current) {
@@ -233,7 +258,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     } catch (err: unknown) {
       if (requestId === scanRequestRef.current) {
         setError(toUserFacingError(err, "scan this vault"));
-        setScanResult(null);
+        if (!silent) setScanResult(null);
       }
     } finally {
       if (requestId === scanRequestRef.current) {
@@ -505,11 +530,12 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File === "Md" && (
-        <MarkdownViewer node={activeNode} vaultRoot={vaultPath} onClose={() => setActiveNode(null)} />
+        <MarkdownViewer key={`${activeNode.relative_path}:${readerVersion}`} node={activeNode} vaultRoot={vaultPath} onClose={() => setActiveNode(null)} />
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File !== "Md" && (
         <PdfViewer
+          key={`${activeNode.relative_path}:${readerVersion}`}
           settings={settings}
           onUpdateSettings={setSettings}
           vaultRoot={vaultPath}
@@ -768,6 +794,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               </button>
             </div>
           )}
+          {changedFile && <div className="scan-warning file-changed-notice" role="status"><p>File changed outside Syllex: {changedFile}. The open reader stays as it is until you reload.</p><button type="button" onClick={() => { setReaderVersion((value) => value + 1); setChangedFile(null); if (vaultPath) void scanVault(vaultPath); }}>Reload file</button><button type="button" onClick={() => setChangedFile(null)}>Dismiss</button></div>}
 
           {!vaultPath && !loading && (
             <>
@@ -824,10 +851,16 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                   >
                     <TreeListIcon size={14} /> Explorer Tree
                   </button>
+                  <button type="button" className={`toggle-mode-btn ${activeViewMode === "flashcards" ? "active" : ""}`}
+                    onClick={() => { setActiveNode(null); setActiveViewMode("flashcards"); }}>
+                    Flashcards
+                  </button>
                 </div>
               </div>
 
-              {scanResult.hidden_items.length > 0 && (
+              {activeViewMode === "flashcards" && vaultPath && <FlashcardsView vaultRoot={vaultPath} nodes={scanResult.root_nodes} />}
+
+              {activeViewMode !== "flashcards" && scanResult.hidden_items.length > 0 && (
                 <div className="hidden-items-panel">
                   <button type="button" className="secondary-btn" onClick={() => setShowHiddenItems((shown) => !shown)}
                     aria-expanded={showHiddenItems}>
@@ -849,7 +882,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                 </div>
               )}
 
-              {scanResult.root_nodes.length === 0 ? (
+              {activeViewMode === "flashcards" ? null : scanResult.root_nodes.length === 0 ? (
                 <div className="empty-state">
                   <p>{scanResult.hidden_items.length > 0 ? "No visible files or folders. Restore a hidden item above or add a module." : "No files or folders found in this vault."}</p>
                   <button onClick={() => handleAddModule()} className="primary-btn">
