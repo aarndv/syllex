@@ -39,34 +39,36 @@ Work on one milestone or focused issue at a time. The next release is for the ow
 - [x] Detect LibreOffice on Fedora and Windows
 - [x] Convert PPT/PPTX into the application cache and reuse valid conversions
 - [x] Show conversion failure states and pass subprocess arguments without a shell
-- [ ] Wire Open Original into the reader and validate the fallback on both platforms
+- [x] Wire Open Original into the reader
+- [ ] Validate the fallback on both platforms
 
 ## M6 — Portable vault study data and flashcards
 
 Complete the `preM6 issues` safety work before implementation. The current SQLite highlight and library-override data must be migrated without loss.
 
-- [ ] Establish a collision-safe, identifiable Syllex-managed directory at the vault root; exclude it from course scans. Use versioned portable files and atomic writes, not a live SQLite database in the vault.
-- [ ] Move or mirror highlights and library hidden/display-name choices into portable vault data with safe migration from existing app-data databases. Keep last page, selected vault path, and UI preferences per device.
-- [ ] Add a separate Flashcards tab with independent decks and plain-text card add/edit/delete.
-- [ ] Support one optional plain-text tag per card, suggested from vault course/module names or typed manually; leave tags unchanged when those names change.
-- [ ] Review a deck or a selection of tags with optional shuffle and session-only Known/Unknown. Finish with End, Restart all, or Retake missed; do not implement spaced repetition.
-- [ ] Import/export flashcards with a chosen question/answer separator and newline default between cards; preview validation and duplicates before import. Resolve the intentionally open multiline-record rule before parser implementation.
+- [x] Establish a collision-safe, identifiable Syllex-managed directory at the vault root; exclude it from course scans. Use versioned portable files and atomic writes, not a live SQLite database in the vault.
+- [x] Move or mirror highlights and library hidden/display-name choices into portable vault data with safe migration from existing app-data databases. Keep last page, selected vault path, and UI preferences per device.
+- [x] Add a separate Flashcards tab with independent decks and plain-text card add/edit/delete.
+- [x] Support one optional plain-text tag per card, suggested from vault course/module names or typed manually; leave tags unchanged when those names change.
+- [x] Review a deck or a selection of tags with optional shuffle and session-only Known/Unknown. Finish with End, Restart all, or Retake missed; do not implement spaced repetition.
+- [x] Import/export flashcards with a chosen question/answer separator and newline default between cards, plus validation and duplicate preview. The current escaped newline format permits multiline content.
 - [ ] Verify manual vault-copy portability between Fedora and Windows, including missing and changed module references, collisions, and interrupted writes.
 
 ## M7 — Markdown reading and companion notes
 
-- [ ] Render existing `.md` course modules safely and read-only inside the library.
-- [ ] Create one Markdown companion note for a module on first opening its Notes pane, inside the managed vault directory.
-- [ ] Default to a side-by-side document and rendered, directly editable note; offer document-only, note-only, and raw Markdown modes.
-- [ ] Autosave text-focused notes with status, atomic writes, and external-conflict handling.
-- [ ] Keep notes discoverable through their module and provide an Unlinked Notes recovery/relink view when a target disappears.
+- [x] Render existing `.md` course modules safely and read-only inside the library.
+- [x] Create one Markdown companion note for a module on first opening its Notes pane, inside the managed vault directory.
+- [x] Default to a side-by-side document and rendered, directly editable note; offer document-only, note-only, and raw Markdown modes.
+- [x] Autosave text-focused notes with status, atomic writes, and external-conflict handling.
+- [x] Keep notes discoverable through their module and provide an Unlinked Notes recovery/relink view when a target disappears.
 - [ ] Verify source immutability and note portability across Fedora and Windows.
 
 ## M8 — Personal release hardening and packaging
 
-- [ ] Watch the selected vault for external changes and refresh the library automatically, retaining manual Refresh as fallback.
-- [ ] Show a reload notice when an open document changes on disk.
-- [ ] Complete disposable cache management and presentation cleanup.
+- [x] Watch the selected vault for external changes and refresh the library automatically, retaining manual Refresh as fallback.
+- [x] Show a reload notice when an open document changes on disk.
+- [x] Add presentation preview cache size and clear controls.
+- [ ] Validate presentation cleanup and cache behavior in both packages.
 - [ ] Build and smoke-test Fedora RPM/AppImage and a native Windows 11 installer.
 - [ ] Complete a manual cross-platform checklist for offline use, portability, accessibility, and source-file safety.
 

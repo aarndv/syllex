@@ -22,7 +22,7 @@ The name combines *syllabus* and *index*.
 
 ## Project status
 
-Syllex is in active development toward a personal Fedora/Windows release. Next are portable vault study data and a separate flashcards tab, followed by module notes and automatic library updates. Open Original, packaging, and cross-platform validation remain release work. See the [roadmap](docs/ROADMAP.md).
+Syllex is in active development toward a personal Fedora/Windows release. Portable study data, flashcards, companion notes, Open Original, and automatic library updates are implemented. Native packaging and cross-platform validation remain release work. See the [roadmap](docs/ROADMAP.md) and [personal release checklist](docs/PERSONAL_RELEASE.md).
 
 ## Run locally
 
@@ -39,7 +39,7 @@ npm run tauri dev
 
 Syllex is intended to run as a native Windows desktop application. Use a Windows package from a native build when one is available; installer packaging and validation are tracked in [M8](docs/ROADMAP.md). Source development takes place on Fedora KDE.
 
-On either platform, PowerPoint previews require LibreOffice installed locally. PDF reading works without it.
+On either platform, PowerPoint previews require LibreOffice installed locally. PDF reading, Markdown, notes, and flashcards work without it.
 
 Checks on the Fedora development machine:
 

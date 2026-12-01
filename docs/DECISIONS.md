@@ -304,5 +304,21 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Consequences:** File watching is a personal-release gate in M8. Packaging and manual smoke tests remain required on both desktop targets, without public-release distribution work.
 
+## D-024 — Offline Windows installer and native packages
+
+**Status:** Accepted
+
+**Decision:** Build Fedora RPM and AppImage packages on the Fedora development machine and an NSIS installer on native Windows CI. Include the WebView2 offline installer in the Windows package. Keep package creation separate from routine pull-request checks.
+
+**Evidence and reason:** The personal release must install and work offline on Fedora and Windows 11. Tauri's default WebView2 bootstrapper needs a network connection during installation; its offline installer mode avoids that requirement. Tauri supports RPM, AppImage, and NSIS directly.
+
+**Alternatives:** Use the default network bootstrapper, require an existing WebView2 runtime, or build an MSI. These add an installation dependency or a second Windows packaging path without helping the personal release.
+
+**Cross-platform impact:** Fedora packaging depends on its native WebKitGTK toolchain. Windows packaging runs on a native Windows runner; the installer is larger because it carries WebView2. Both packages still need installation and offline smoke tests on the owner's devices.
+
+**Security impact:** Packaging reads project sources and generates bundles; it does not grant new vault access or add runtime network behavior. Release artifacts must be inspected before installation, and original course files remain unchanged.
+
+**Consequences:** The Windows installer workflow is manually dispatched. The personal release is not signed or publicly distributed by this decision.
+
 
 
