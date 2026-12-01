@@ -56,6 +56,7 @@ Cover critical workflows:
 - Editing and recovering a companion note beside a module
 - Missing LibreOffice behavior
 - Cached presentation reopening
+- Preview cache management: in Settings > Storage, check the empty and populated size, clear generated previews, and reopen a presentation to rebuild its preview. Clearing during conversion must wait for that conversion; a currently open reader stays usable. Verify failures leave a visible message and original modules and app-data study records remain untouched on Fedora and Windows.
 
 ### Manual platform tests
 

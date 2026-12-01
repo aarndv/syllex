@@ -233,6 +233,16 @@ fn convert_ppt_to_pdf(
 }
 
 #[tauri::command]
+fn preview_cache_summary(app: tauri::AppHandle) -> Result<ppt_converter::CacheSummary, String> {
+    ppt_converter::cache_summary(&app, false)
+}
+
+#[tauri::command]
+fn clear_preview_cache(app: tauri::AppHandle) -> Result<ppt_converter::CacheSummary, String> {
+    ppt_converter::cache_summary(&app, true)
+}
+
+#[tauri::command]
 fn open_original(app: tauri::AppHandle, relative_path: String) -> Result<(), String> {
     let root = metadata::selected_vault(&app)?.ok_or_else(|| "No vault is selected".to_string())?;
     let file = original::validated_module(std::path::Path::new(&root), &relative_path)?;
@@ -334,6 +344,8 @@ pub fn run() {
             list_subvaults,
             check_libreoffice_installed,
             convert_ppt_to_pdf,
+            preview_cache_summary,
+            clear_preview_cache,
             open_original,
             read_markdown_module,
             open_companion_note,

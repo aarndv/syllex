@@ -4,10 +4,87 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::RwLock;
 use tauri::{AppHandle, Manager};
 
 const CONVERSION_CACHE_VERSION: &str = "2";
 static NEXT_CONVERSION_ID: AtomicU64 = AtomicU64::new(0);
+static CACHE_LOCK: RwLock<()> = RwLock::new(());
+
+#[derive(serde::Serialize)]
+pub struct CacheSummary {
+    pub bytes: u64,
+    pub files: usize,
+    pub failed: usize,
+}
+
+fn preview_name(name: &str) -> bool {
+    let Some((version, hash)) = name.strip_suffix(".pdf").and_then(|s| s.split_once('-')) else {
+        return false;
+    };
+    version.starts_with('v')
+        && version[1..].bytes().all(|b| b.is_ascii_digit())
+        && version.len() > 1
+        && hash.len() == 64
+        && hash.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn cache_entries(dir: &Path, clear: bool) -> Result<CacheSummary, String> {
+    let mut summary = CacheSummary {
+        bytes: 0,
+        files: 0,
+        failed: 0,
+    };
+    let metadata = match dir.symlink_metadata() {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(summary),
+        Err(error) => return Err(format!("Could not inspect preview cache: {error}")),
+    };
+    if !metadata.file_type().is_dir() {
+        return Err("Preview cache is not a regular directory".into());
+    }
+    for entry in fs::read_dir(dir).map_err(|e| format!("Could not inspect preview cache: {e}"))? {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(_) => {
+                summary.failed += 1;
+                continue;
+            }
+        };
+        let name = entry.file_name();
+        if !name.to_str().is_some_and(preview_name) {
+            continue;
+        }
+        let meta = match entry.path().symlink_metadata() {
+            Ok(meta) => meta,
+            Err(_) => {
+                summary.failed += 1;
+                continue;
+            }
+        };
+        if !meta.file_type().is_file() {
+            continue;
+        }
+        summary.files += 1;
+        summary.bytes = summary.bytes.saturating_add(meta.len());
+        if clear && fs::remove_file(entry.path()).is_err() {
+            summary.failed += 1;
+        }
+    }
+    Ok(summary)
+}
+
+pub fn cache_summary(app: &AppHandle, clear: bool) -> Result<CacheSummary, String> {
+    let _guard = CACHE_LOCK
+        .write()
+        .map_err(|_| "Preview cache is unavailable")?;
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("ppt_pdf_cache");
+    cache_entries(&dir, clear)
+}
 
 /// Detect LibreOffice binary on the system (Fedora / Linux and Windows 11).
 pub fn detect_libreoffice() -> Option<PathBuf> {
@@ -153,6 +230,14 @@ pub fn get_ppt_cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
         fs::create_dir_all(&cache_dir)
             .map_err(|e| format!("Failed to create PPT cache directory: {}", e))?;
     }
+    if !cache_dir
+        .symlink_metadata()
+        .map_err(|e| e.to_string())?
+        .file_type()
+        .is_dir()
+    {
+        return Err("Preview cache is not a regular directory".into());
+    }
 
     Ok(cache_dir)
 }
@@ -164,6 +249,9 @@ pub fn convert_ppt_to_pdf(
     vault_root: &str,
     relative_path: &str,
 ) -> Result<Vec<u8>, String> {
+    let _cache_guard = CACHE_LOCK
+        .read()
+        .map_err(|_| "Preview cache is unavailable")?;
     // 1. Validate paths safely
     let root = PathBuf::from(vault_root);
     if !root.exists() || !root.is_dir() {
@@ -297,6 +385,19 @@ mod tests {
             cache_file_name(&fingerprint),
             format!("v{CONVERSION_CACHE_VERSION}-{fingerprint}.pdf")
         );
+    }
+
+    #[test]
+    fn clearing_previews_preserves_unrecognized_files() {
+        let dir = tempdir().unwrap();
+        let preview = dir.path().join(cache_file_name(&"a".repeat(64)));
+        let unrelated = dir.path().join("personal.pdf");
+        fs::write(&preview, b"%PDF-preview").unwrap();
+        fs::write(&unrelated, b"keep").unwrap();
+        let result = cache_entries(dir.path(), true).unwrap();
+        assert_eq!((result.files, result.bytes, result.failed), (1, 12, 0));
+        assert!(!preview.exists());
+        assert_eq!(fs::read(unrelated).unwrap(), b"keep");
     }
 
     #[test]
