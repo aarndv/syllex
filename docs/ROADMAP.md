@@ -82,7 +82,8 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 ## M10 — Later search improvements
 
 - [ ] Index PDF text locally and navigate to precise visible hits.
-- [ ] Add fuzzy catalog search and search across Markdown notes and flashcards.
+- [x] Add fuzzy Quick Search for course and module titles (issue #27).
+- [ ] Search across Markdown notes and flashcards.
 
 ## M11 — Additional platforms (future)
 

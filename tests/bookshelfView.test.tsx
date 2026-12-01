@@ -71,6 +71,16 @@ test("keyboard opens a book and reaches its actions", async () => {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hide Lecture.pdf from library" }));
 });
 
+test("Quick Search reveals and focuses a nested course", async () => {
+  const nested: VaultNode = { name: "Seminar", relative_path: "Course/Seminar", node_type: "Folder", children: [pdf] };
+  const root: VaultNode = { name: "Course", relative_path: "Course", node_type: "Folder", children: [nested] };
+  render(<BookshelfView nodes={[root]} vaultRoot="/vault" revealFolder={{ path: "Course/Seminar" }}
+    onSelectFile={vi.fn()} onAddToWorkspace={vi.fn()} onAddFile={vi.fn()} onRemoveItem={vi.fn()} onRenameItem={vi.fn()} />);
+  const target = screen.getByRole("button", { name: "Seminar" });
+  await waitFor(() => expect(document.activeElement).toBe(target));
+  expect(screen.getByRole("button", { name: "Course" }).getAttribute("aria-expanded")).toBe("true");
+});
+
 test("reading position updates the book's accessible name", async () => {
   invoke.mockImplementation((command: string) => Promise.resolve(command === "get_folder_orders" ? {} : 12));
   renderShelf();

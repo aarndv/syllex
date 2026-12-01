@@ -40,6 +40,7 @@ const FOLDER_COLORS_STORAGE_KEY = "syllex_folder_custom_colors";
 
 interface BookshelfViewProps {
   nodes: VaultNode[];
+  revealFolder?: { path: string } | null;
   vaultRoot: string;
   onSelectFile: (node: VaultNode) => void;
   onAddToWorkspace: (node: VaultNode) => void;
@@ -50,6 +51,7 @@ interface BookshelfViewProps {
 
 export const BookshelfView: React.FC<BookshelfViewProps> = ({
   nodes,
+  revealFolder,
   vaultRoot,
   onSelectFile,
   onAddToWorkspace,
@@ -132,6 +134,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
         <FolderShelf
           key={folder.relative_path}
           folder={folder}
+          revealFolder={revealFolder}
           parentPath=""
           siblings={folderNodes}
           folderOrders={folderOrders}
@@ -166,6 +169,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
 
 interface FolderShelfProps {
   folder: VaultNode;
+  revealFolder?: { path: string } | null;
   parentPath: string;
   siblings: VaultNode[];
   folderOrders: Record<string, string[]>;
@@ -186,6 +190,7 @@ interface FolderShelfProps {
 
 const FolderShelf: React.FC<FolderShelfProps> = ({
   folder,
+  revealFolder,
   parentPath,
   siblings,
   folderOrders,
@@ -207,6 +212,18 @@ const FolderShelf: React.FC<FolderShelfProps> = ({
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState<boolean>(false);
   const actionsRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!revealFolder) return;
+    const target = revealFolder.path.replace(/\\/g, "/");
+    const current = folder.relative_path.replace(/\\/g, "/");
+    if (target === current || target.startsWith(`${current}/`)) setIsExpanded(true);
+    if (target === current) {
+      titleRef.current?.focus();
+      titleRef.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [revealFolder, folder.relative_path]);
 
   useEffect(() => {
     if (!isActionMenuOpen && !isColorPickerOpen) return;
@@ -295,7 +312,7 @@ const FolderShelf: React.FC<FolderShelfProps> = ({
             <FolderIcon size={16} />
           </button>
           <div className="shelf-title-wrapper">
-            <h3 className="shelf-title"><button type="button" className="shelf-title-button" onClick={() => setIsExpanded((prev) => !prev)} aria-expanded={isExpanded}>{folder.name}</button></h3>
+            <h3 className="shelf-title"><button ref={titleRef} type="button" className="shelf-title-button" onClick={() => setIsExpanded((prev) => !prev)} aria-expanded={isExpanded}>{folder.name}</button></h3>
             <span className="shelf-title-sub">{folder.children.length} {folder.children.length === 1 ? "ITEM" : "ITEMS"}</span>
           </div>
         </div>
@@ -430,6 +447,7 @@ const FolderShelf: React.FC<FolderShelfProps> = ({
             <FolderShelf
               key={sub.relative_path}
               folder={sub}
+              revealFolder={revealFolder}
               parentPath={folder.relative_path}
               siblings={subfolders}
               folderOrders={folderOrders}
