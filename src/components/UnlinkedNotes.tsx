@@ -11,7 +11,7 @@ interface Unlinked { id: string; module: string }
 interface Note extends Unlinked { content: string; revision: string }
 function files(nodes: VaultNode[]): VaultNode[] { return nodes.flatMap((node) => node.node_type === "Folder" ? files(node.children) : [node]); }
 
-export function UnlinkedNotes({ nodes, onClose }: { nodes: VaultNode[]; onClose: () => void }) {
+export function UnlinkedNotes({ nodes, initialHit, onClose }: { nodes: VaultNode[]; initialHit?: { id: string; query: string; offset: number } | null; onClose: () => void }) {
   const [items, setItems] = useState<Unlinked[]>([]);
   const [selected, setSelected] = useState<Note | null>(null);
   const [target, setTarget] = useState("");
@@ -21,6 +21,9 @@ export function UnlinkedNotes({ nodes, onClose }: { nodes: VaultNode[]; onClose:
   useEffect(() => {
     invoke<Unlinked[]>("list_unlinked_notes").then(setItems).catch((failure) => setError(String(failure))).finally(() => setLoading(false));
   }, []);
+  useEffect(() => {
+    if (initialHit) void inspect(initialHit.id);
+  }, [initialHit]);
   async function inspect(id: string) {
     try { setSelected(await invoke<Note>("open_unlinked_note", { id })); setError(null); }
     catch (failure) { setError(String(failure)); }
@@ -44,6 +47,7 @@ export function UnlinkedNotes({ nodes, onClose }: { nodes: VaultNode[]; onClose:
       </li>)}</ul>
       {selected && <section aria-label="Recovered note" className="unlinked-note-detail">
         <h2>Note from {selected.module}</h2>
+        {initialHit?.id === selected.id && <p>Match near: <mark>{Array.from(selected.content).slice(Math.max(0, initialHit.offset - 30), initialHit.offset + initialHit.query.length + 50).join("")}</mark></p>}
         <article className="markdown-reader-content"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={markdownComponents}>{selected.content}</ReactMarkdown></article>
         <label>Relink to module <select value={target} onChange={(event) => setTarget(event.target.value)}>
           <option value="">Choose a module</option>

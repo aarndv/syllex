@@ -16,7 +16,7 @@ import { SettingsModal, AppSettings, DEFAULT_SETTINGS } from "./components/Setti
 import { SidebarAcademicWidget } from "./components/SidebarAcademicWidget";
 import { SidebarTodoList } from "./components/SidebarTodoList";
 import { SidebarCountersWidget } from "./components/SidebarCountersWidget";
-import { QuickSearchModal, SearchResultItem } from "./components/QuickSearchModal";
+import { QuickSearchModal, SearchResultItem, type StudyHit } from "./components/QuickSearchModal";
 import { SearchPreviewDrawer } from "./components/SearchPreviewDrawer";
 import { ConfirmDeleteModal, UndoToast } from "./components/ConfirmDeleteModal";
 import { RenameModal } from "./components/RenameModal";
@@ -58,6 +58,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [activeNode, setActiveNode] = useState<VaultNode | null>(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [unlinkedNotesOpen, setUnlinkedNotesOpen] = useState(false);
+  const [unlinkedSearchTarget, setUnlinkedSearchTarget] = useState<{ id: string; query: string; offset: number } | null>(null);
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState>(EMPTY_WORKSPACE);
   const [workspaceCompactMode, setWorkspaceCompactMode] = useState(true);
   const [loading, setLoading] = useState<boolean>(false);
@@ -67,6 +68,8 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [selectedSearchItem, setSelectedSearchItem] = useState<SearchResultItem | null>(null);
+  const [noteSearchTarget, setNoteSearchTarget] = useState<{ offset: number; query: string } | null>(null);
+  const [cardSearchTarget, setCardSearchTarget] = useState<{ deckId: string; cardId: string } | null>(null);
   const [isSidebarHidden, setIsSidebarHidden] = useState<boolean>(() => {
     return localStorage.getItem(SIDEBAR_HIDDEN_STORAGE_KEY) === "true";
   });
@@ -274,6 +277,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       scanRequestRef.current++;
       localStorage.removeItem(VAULT_STORAGE_KEY);
       setVaultPath(null);
+      setNoteSearchTarget(null);
+      setCardSearchTarget(null);
+      setUnlinkedSearchTarget(null);
       setScanResult(null);
       setActiveNode(null);
       setWorkspaceOpen(false);
@@ -429,6 +435,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
 
     const fileType = (node.node_type as { File: string }).File;
     if (fileType === "Pdf" || fileType === "Ppt" || fileType === "Pptx" || fileType === "Md") {
+      setNoteSearchTarget(null);
       setWorkspaceOpen(false);
       setActiveNode(node);
       setInitialPdfState({ page: targetPage, query: initialSearchQuery });
@@ -485,6 +492,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       const canonicalPath = await invoke<string>("set_selected_vault", { path });
       scanRequestRef.current++;
       setVaultPath(canonicalPath);
+      setNoteSearchTarget(null);
+      setCardSearchTarget(null);
+      setUnlinkedSearchTarget(null);
       setScanResult(null);
       setActiveNode(null);
       setWorkspaceOpen(false);
@@ -519,7 +529,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           onClose={() => setIsSettingsOpen(false)}
         />
       )}
-      {unlinkedNotesOpen && scanResult && <UnlinkedNotes nodes={scanResult.root_nodes} onClose={() => setUnlinkedNotesOpen(false)} />}
+      {unlinkedNotesOpen && scanResult && <UnlinkedNotes nodes={scanResult.root_nodes} initialHit={unlinkedSearchTarget} onClose={() => { setUnlinkedNotesOpen(false); setUnlinkedSearchTarget(null); }} />}
 
       {isVaultManagerOpen && (
         <VaultManagerModal
@@ -532,7 +542,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File === "Md" && (
-        <MarkdownViewer key={`${activeNode.relative_path}:${readerVersion}`} node={activeNode} vaultRoot={vaultPath} onClose={() => setActiveNode(null)} />
+        <MarkdownViewer key={`${activeNode.relative_path}:${readerVersion}`} node={activeNode} vaultRoot={vaultPath} initialNoteSearch={noteSearchTarget} onClose={() => { setActiveNode(null); setNoteSearchTarget(null); }} />
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File !== "Md" && (
@@ -545,8 +555,10 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           allNodes={scanResult.root_nodes}
           initialPage={initialPdfState?.page}
           initialSearchQuery={initialPdfState?.query}
+          initialNoteSearch={noteSearchTarget}
           onSelectNode={(n) => handleSelectFileNode(n)}
           onOpenBookmarkNode={(n, page) => {
+            setNoteSearchTarget(null);
             setInitialPdfState({ page, query: "" });
             setActiveNode(n);
           }}
@@ -557,6 +569,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           onOpenWorkspace={(page) => handleAddToWorkspace(activeNode, undefined, "right", page)}
           onClose={() => {
             setActiveNode(null);
+            setNoteSearchTarget(null);
             setInitialPdfState(null);
           }}
         />
@@ -587,6 +600,35 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
             handleSelectFileNode(item.node, item.targetPage, item.searchQuery);
           } else {
             setSelectedSearchItem(item);
+          }
+        }}
+        onSelectStudyHit={(hit: StudyHit, query) => {
+          setIsSearchOpen(false);
+          if (hit.source_type === "note" && hit.module) {
+            const find = (nodes: VaultNode[]): VaultNode | undefined => {
+              for (const node of nodes) {
+                if (node.relative_path === hit.module && node.node_type !== "Folder") return node;
+                const child = find(node.children);
+                if (child) return child;
+              }
+              return undefined;
+            };
+            const node = find(scanResult?.root_nodes || []);
+            if (node) {
+              setWorkspaceOpen(false);
+              setActiveViewMode("bookshelf");
+              setNoteSearchTarget({ offset: hit.offset ?? 0, query });
+              setActiveNode(node);
+              setReaderVersion((value) => value + 1);
+            } else {
+              if (hit.note_id) setUnlinkedSearchTarget({ id: hit.note_id, query, offset: hit.offset ?? 0 });
+              setUnlinkedNotesOpen(true);
+            }
+          } else if (hit.deck_id && hit.card_id) {
+            setActiveNode(null);
+            setWorkspaceOpen(false);
+            setCardSearchTarget({ deckId: hit.deck_id, cardId: hit.card_id });
+            setActiveViewMode("flashcards");
           }
         }}
       />
@@ -850,7 +892,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                 </div>
               </div>
 
-              {activeViewMode === "flashcards" && vaultPath && <FlashcardsView vaultRoot={vaultPath} nodes={scanResult.root_nodes} />}
+              {activeViewMode === "flashcards" && vaultPath && <FlashcardsView vaultRoot={vaultPath} nodes={scanResult.root_nodes} searchTarget={cardSearchTarget} />}
 
               {activeViewMode !== "flashcards" && scanResult.hidden_items.length > 0 && (
                 <div className="hidden-items-panel">

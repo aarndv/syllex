@@ -13,3 +13,4 @@
 .flashcards-layout li strong { flex: 1 1 15rem; white-space: pre-wrap; }
 .flashcards-error { color: #b33232; }
 @media (max-width: 700px) { .flashcards-layout { grid-template-columns: 1fr; } }
+.search-card-target { outline: 2px solid currentColor; outline-offset: 2px; }

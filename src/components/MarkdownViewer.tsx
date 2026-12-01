@@ -11,13 +11,13 @@ import "./MarkdownViewer.css";
 
 interface MarkdownModule { content: string }
 
-export function MarkdownViewer({ node, vaultRoot, onClose }: { node: VaultNode; vaultRoot: string; onClose: () => void }) {
+export function MarkdownViewer({ node, vaultRoot, initialNoteSearch, onClose }: { node: VaultNode; vaultRoot: string; initialNoteSearch?: { offset: number; query: string } | null; onClose: () => void }) {
   const [content, setContent] = useState<string | null>(null);
   const [error, setError] = useErrorState();
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">("both");
+  const [notesOpen, setNotesOpen] = useState(!!initialNoteSearch);
+  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">(initialNoteSearch ? "note" : "both");
 
   useEffect(() => {
     let active = true;
@@ -62,7 +62,7 @@ export function MarkdownViewer({ node, vaultRoot, onClose }: { node: VaultNode; 
         </div>
       )}
     </main>
-    {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} />}
+    {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} initialSearch={initialNoteSearch} />}
     </div>
   </div>;
 }

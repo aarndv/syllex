@@ -9,6 +9,7 @@ pub mod original;
 pub mod portable;
 pub mod ppt_converter;
 pub mod study;
+pub mod study_search;
 pub mod vault;
 pub mod vault_export;
 pub mod watcher;
@@ -47,6 +48,15 @@ fn scan_vault(app: tauri::AppHandle, path: String) -> Result<vault::VaultScanRes
 fn get_cards(app: tauri::AppHandle) -> Result<cards::CardSnapshot, String> {
     let root = metadata::selected_vault(&app)?.ok_or("No vault is selected")?;
     cards::read(std::path::Path::new(&root))
+}
+
+#[tauri::command]
+fn search_study_data(
+    app: tauri::AppHandle,
+    query: String,
+) -> Result<study_search::Results, String> {
+    let root = metadata::selected_vault(&app)?.ok_or("No vault is selected")?;
+    Ok(study_search::search(std::path::Path::new(&root), &query))
 }
 
 #[tauri::command]
@@ -392,6 +402,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_cards,
+            search_study_data,
             watch_selected_vault,
             save_cards,
             preview_card_import,

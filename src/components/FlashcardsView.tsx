@@ -20,7 +20,7 @@ function suggestedTags(nodes: VaultNode[]): string[] {
   return [...names].sort((a, b) => a.localeCompare(b));
 }
 
-export function FlashcardsView({ vaultRoot, nodes }: { vaultRoot: string; nodes: VaultNode[] }) {
+export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: string; nodes: VaultNode[]; searchTarget?: { deckId: string; cardId: string } | null }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Card | null>(null);
@@ -42,10 +42,17 @@ export function FlashcardsView({ vaultRoot, nodes }: { vaultRoot: string; nodes:
     let live = true;
     setSnapshot(null); setSelectedId(null); setDraft(null); setReview(null); setError(null);
     invoke<Snapshot>("get_cards").then((value) => {
-      if (live) { setSnapshot(value); setSelectedId(value.data.decks[0]?.id ?? null); }
+      if (live) { setSnapshot(value); setSelectedId(value.data.decks.some((deck) => deck.id === searchTarget?.deckId) ? searchTarget!.deckId : value.data.decks[0]?.id ?? null); }
     }).catch((err) => { if (live) setError(String(err)); });
     return () => { live = false; };
   }, [vaultRoot, loadVersion]);
+
+  useEffect(() => {
+    if (!snapshot || !searchTarget) return;
+    if (snapshot.data.decks.some((deck) => deck.id === searchTarget.deckId)) setSelectedId(searchTarget.deckId);
+    const target = document.getElementById(`search-card-${searchTarget.cardId}`);
+    target?.scrollIntoView({ block: "center" });
+  }, [snapshot, searchTarget, selectedId]);
 
   async function persist(decks: Deck[]) {
     if (!snapshot || saving) return false;
@@ -163,7 +170,7 @@ export function FlashcardsView({ vaultRoot, nodes }: { vaultRoot: string; nodes:
             <button type="button" disabled={selected.cards.length === 0} onClick={() => setReview(startReview(selected.cards, shuffle))}>Review this deck</button>
             <label><input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} /> Shuffle questions</label>
             {selected.cards.length === 0 && <p>This deck has no cards.</p>}
-            <ul>{selected.cards.map((card) => <li key={card.id}><strong>{card.question}</strong><span>{card.tag || "No tag"}</span><button type="button" onClick={() => setDraft({ ...card })}>Edit</button><button type="button" disabled={saving} onClick={() => void deleteCard(card)}>Delete</button></li>)}</ul>
+            <ul>{selected.cards.map((card) => <li key={card.id} id={`search-card-${card.id}`} className={searchTarget?.cardId === card.id ? "search-card-target" : undefined}><strong>{card.question}</strong><span>{searchTarget?.cardId === card.id ? card.answer : card.tag || "No tag"}</span><button type="button" onClick={() => setDraft({ ...card })}>Edit</button><button type="button" disabled={saving} onClick={() => void deleteCard(card)}>Delete</button></li>)}</ul>
             <button type="button" onClick={() => setDraft({ id: crypto.randomUUID(), question: "", answer: "", tag: null })}>Add card</button>
             <div className="flashcards-import">
               <h4>Import and export</h4>

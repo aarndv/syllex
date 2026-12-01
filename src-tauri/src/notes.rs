@@ -46,6 +46,31 @@ pub struct UnlinkedNote {
     pub module: String,
 }
 
+#[derive(Serialize)]
+pub struct NoteSearchSource {
+    pub id: String,
+    pub module: String,
+    pub content: String,
+}
+
+/// Read existing companion notes without creating a note for any module.
+pub fn search_sources(root: &Path) -> Result<(Vec<NoteSearchSource>, usize), String> {
+    let (list, _) = entries(root)?;
+    let mut sources = Vec::new();
+    let mut skipped = 0;
+    for entry in &list {
+        match read_note(root, entry) {
+            Ok(note) => sources.push(NoteSearchSource {
+                id: note.id,
+                module: note.module,
+                content: note.content,
+            }),
+            Err(_) => skipped += 1,
+        }
+    }
+    Ok((sources, skipped))
+}
+
 fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
