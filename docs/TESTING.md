@@ -12,7 +12,9 @@ Cover pure frontend logic such as:
 - Import preview summaries
 - Error mapping
 
-No frontend unit-test runner is currently configured. Until one is added, `npm run build` provides TypeScript and production-bundle verification but does not replace behavioral viewer tests.
+Run `npm test` after `npm ci` to execute the Vitest React interaction suite and the existing Node built-in logic tests. The suite runs locally without network access once dependencies are installed. `npm run build` checks TypeScript and the production bundle separately.
+
+Vitest uses jsdom and mocked Tauri calls for bookshelf keyboard activation and reading-position labels. The Node suite covers academic calendar dates and other pure frontend logic. Native webview rendering and full PDF interactions still require the manual checks below.
 
 Issue #38 layout operations, tile geometry, and divider ratios have focused Node built-in tests: `node --test tests/workspaceLayout.test.mjs`. Workspace panes stay mounted under stable keys while their tile positions change, avoiding a module reload on rearrangement. Workspace highlighting reuses the full reader's native highlight commands and PDF overlay. Desktop drag, highlighting, keyboard, PDF.js, and platform rendering still require manual validation.
 
@@ -129,7 +131,7 @@ Never commit real student modules or personal flashcard data as fixtures.
 
 Development checks run locally on Fedora. CI must compile and test the Windows target before merging. Platform-sensitive milestones still require periodic manual testing of packaged builds on the Windows 11 PC.
 
-The Windows pull-request workflow in `.github/workflows/windows-checks.yml` runs the frontend build, workspace layout tests, Rust formatting and tests, and a native Tauri compile without packaging. A green workflow does not replace the Fedora/WebKitGTK and Windows 11/WebView2 desktop smoke tests above.
+The Windows pull-request workflow in `.github/workflows/windows-checks.yml` runs the frontend build, all frontend tests through `npm test`, Rust formatting and tests, and a native Tauri compile without packaging. A green workflow does not replace the Fedora/WebKitGTK and Windows 11/WebView2 desktop smoke tests above.
 
 ## Performance checks
 
