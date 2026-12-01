@@ -396,5 +396,21 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Consequences:** Issue #18 proves archive creation and safety; manual extraction and selection need acceptance evidence before issue #37 is considered complete.
 
+## D-030 — Selected-vault note and card search
+
+**Status:** Accepted for issue #29
+
+**Decision:** Quick Search reads existing companion Markdown notes and portable card records on demand from the currently selected vault. It ranks card fronts, card backs, and notes, shows a source badge and excerpt, and opens a card in its deck or its module's companion note near the hit. No search index is persisted: the query result is disposable memory, so edits, imports, removals, and vault switches are reflected by the next query. The vault watcher refreshes an open search after external changes.
+
+**Evidence and reason:** Notes and cards already have bounded, validated portable readers. A second persisted index would require migration and stale-data recovery while the current feature can search the small text records directly.
+
+**Alternatives:** A vault-owned index would copy generated data across devices and could become stale. A device-local SQLite index could speed repeated queries but adds synchronization and invalidation work. Both remain possible if measured vault sizes justify them.
+
+**Cross-platform impact:** The same Rust readers run on Fedora and Windows 11, with vault-relative note identities and independent card IDs. Search needs no network, background service, or new platform dependency. Manual WebKitGTK and WebView2 validation remains necessary.
+
+**Security impact:** Search uses only the selected vault's managed study data, caps note reads at the existing 8 MiB limit, skips inaccessible, malformed, or oversized notes with a count, and reports corrupt card or note records without replacing their contents. Original course modules are never changed by search.
+
+**Consequences:** Repeated queries reread portable records, so large collections can be slower than an index. Unlinked notes appear in results but open the Unlinked Notes recovery view when their module is absent. Search uses case-insensitive substring matching; PDF extraction and fuzzy catalog ranking remain separate tasks.
+
 
 

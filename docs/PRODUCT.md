@@ -15,7 +15,7 @@ The next release is for the owner's own Fedora Linux and Windows 11 devices. Sou
 - Read PDFs and cached LibreOffice-converted presentations, navigate and search pages, use reversible viewing filters, resume at the last page, and create persistent overlay highlights.
 - Add a plain-text comment to an existing highlight in the full reader; display saved comments read-only in the selected workspace pane.
 - Optionally read multiple PDF or presentation views in one session-only workspace. Add views from the library or workspace, arrange and resize horizontal and vertical tiles, and return to the full single-document reader. Each view has page and continuous-scroll controls. A session-only Compact mode toggle in the main workspace header places zoom (including fit width and fit height) and filter selections under More view options; the expanded mode shows those selectors inline. Ctrl+Plus and Ctrl+Minus adjust zoom in either mode. One Highlight control in the workspace toolbar acts on the selected view. Workspace highlights use the same saved marks as the full reader, without page previews or their tapes. Workspace arrangement and open views are not saved across restarts.
-- Search the catalog and PDF text. Indexed full-text search and search across notes or flashcards are later work.
+- Search the catalog and PDF text. Quick Search also finds companion notes and flashcard fronts/backs in the selected vault. PDF indexing and fuzzy catalog search are later work.
 
 The current implementation is still being hardened. Open Original and full Markdown module reading are implemented; native package installation and cross-platform manual validation remain release work.
 

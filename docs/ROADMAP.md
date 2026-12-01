@@ -83,7 +83,7 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 
 - [x] Index PDF and converted-presentation text in a bounded local session cache and navigate to visible hits (issue #28).
 - [x] Add fuzzy Quick Search for course and module titles (issue #27).
-- [ ] Search across Markdown notes and flashcards.
+- [x] Search companion Markdown notes and portable flashcard fronts/backs in the selected vault (issue #29).
 
 ## M11 — Additional platforms (future)
 

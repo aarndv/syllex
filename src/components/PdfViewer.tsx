@@ -44,6 +44,7 @@ interface PdfViewerProps {
   initialPage?: number;
   initialSearchQuery?: string;
   initialMatchIndex?: number;
+  initialNoteSearch?: { offset: number; query: string } | null;
   onSelectNode: (node: VaultNode) => void;
   onOpenBookmarkNode: (node: VaultNode, page: number) => void;
   onAddFile: (folderRelPath?: string) => void;
@@ -116,6 +117,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   initialPage,
   initialSearchQuery,
   initialMatchIndex,
+  initialNoteSearch,
   onSelectNode,
   onOpenBookmarkNode,
   onAddFile,
@@ -125,8 +127,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   onOpenWorkspace,
   onClose,
 }) => {
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">("both");
+  const [notesOpen, setNotesOpen] = useState(!!initialNoteSearch);
+  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">(initialNoteSearch ? "note" : "both");
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(true);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const toolsPanelId = useId();
@@ -1460,7 +1462,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </>
           )}
         </main>
-        {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} currentPage={!loading && pdfDoc ? currentPage : undefined}
+        {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} initialSearch={initialNoteSearch} currentPage={!loading && pdfDoc ? currentPage : undefined}
           onNavigatePage={(page) => {
             if (loading || !pdfDoc) return "The document is still loading. Try the link again when it is ready.";
             if (page < 1 || page > numPages) return `Page ${page} is outside this document (1–${numPages}). The link was not changed.`;

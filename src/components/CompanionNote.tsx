@@ -68,16 +68,29 @@ function FormattedEditor({ content, onChange, currentPage, onBind, onFollow }: {
   </div>;
 }
 
-export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, onReloadSource }: {
+export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, onReloadSource, initialSearch }: {
   module: string; vaultRoot: string; currentPage?: number;
   onNavigatePage?: (page: number) => string | null; onReloadSource?: () => void;
+  initialSearch?: { offset: number; query: string } | null;
 }) {
   const [note, setNote] = useState<Note | null>(null);
   const [draft, setDraft] = useState("");
   const [savedDraft, setSavedDraft] = useState("");
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [error, setError] = useState<string | null>(null);
-  const [raw, setRaw] = useState(false);
+  const [raw, setRaw] = useState(!!initialSearch);
+  const rawRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!note || !initialSearch || !raw) return;
+    const field = rawRef.current;
+    if (!field) return;
+    const prefix = Array.from(note.content).slice(0, initialSearch.offset).join("");
+    const offset = prefix.length;
+    const end = offset + initialSearch.query.length;
+    field.focus();
+    field.setSelectionRange(offset, end);
+  }, [note, initialSearch, raw]);
   const [editorVersion, setEditorVersion] = useState(0);
   const [recoveryPath, setRecoveryPath] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<string | null>(null);
@@ -94,7 +107,7 @@ export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, 
 
   useEffect(() => {
     let active = true;
-    setNote(null); setError(null); setDraft(""); setSavedDraft(""); setPendingDraft(null); setRaw(false); setLinkMessage(null); setCanRebind(false);
+    setNote(null); setError(null); setDraft(""); setSavedDraft(""); setPendingDraft(null); setRaw(!!initialSearch); setLinkMessage(null); setCanRebind(false);
     invoke<Note>("open_companion_note", { module }).then((loaded) => {
       if (!active) return;
       setNote(loaded); revisionRef.current = loaded.revision;
@@ -237,7 +250,7 @@ export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, 
       }).catch((failure) => setError(String(failure))); }}>Retry</button>}
     </div>}
     {note && (raw
-      ? <textarea className="companion-raw-editor" aria-label="Raw Markdown companion note" value={draft} onChange={(event) => setDraft(event.target.value)} />
+      ? <textarea ref={rawRef} className="companion-raw-editor" aria-label="Raw Markdown companion note" value={draft} onChange={(event) => setDraft(event.target.value)} />
       : <FormattedEditor key={`${note.id}:${editorVersion}:${raw}`} content={draft} onChange={setDraft} currentPage={currentPage} onBind={bindLinks} onFollow={(page) => { void followPage(page); }} />)}
   </section>;
 }
