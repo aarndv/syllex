@@ -136,7 +136,7 @@ D-021 removes scheduling and persistent ratings from the personal-release plan.
 
 **Consequences:** The scanner must recognize `.md` files, and a native file copy command must validate target paths to ensure copied files stay within the selected vault.
 
-Issue #32 makes that copy atomic from the library's perspective: stage in the validated course directory and publish only when the destination name is unused. A collision or failed copy leaves existing modules unchanged. This applies to Fedora and Windows 11 and adds no network access or writes to external source files.
+Issue #32 makes that copy atomic from the library's perspective: stage under the opened vault directory and publish into the validated course only when the destination name is unused, as detailed in D-025. A collision or failed copy leaves existing modules unchanged. This applies to Fedora and Windows 11 and adds no network access or writes to external source files.
 
 ## D-013 — Evidence-driven technology changes
 
@@ -319,6 +319,22 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 **Security impact:** Packaging reads project sources and generates bundles; it does not grant new vault access or add runtime network behavior. Release artifacts must be inspected before installation, and original course files remain unchanged.
 
 **Consequences:** The Windows installer workflow is manually dispatched. The personal release is not signed or publicly distributed by this decision.
+
+## D-025 — Directory handles for safe module imports
+
+**Status:** Accepted
+
+**Decision:** Use capability-relative directory operations for Add Module imports. Open the selected vault as a directory handle, validate the chosen course beneath it, stage the copy at the vault root, and publish it to the course with a no-clobber hard link resolved from that vault handle. Do not rely on a second absolute-path lookup to decide where the final write lands.
+
+**Evidence and reason:** Canonicalizing a course path and later creating a temporary file or final destination by that path leaves a replacement window. An external process could replace the course directory with a link after validation. The current recheck reduces that window but cannot remove it. The `cap-std` Rust crate provides directory-relative operations on Fedora and Windows, which is the missing capability in the standard-library path-based flow.
+
+**Alternatives:** Add more canonical-path rechecks, which still leave a race; use separate Linux `openat` and Windows handle implementations, which would duplicate security-sensitive code; or publish directly with `create_new`, which could expose an incomplete module.
+
+**Cross-platform impact:** The same relative-handle flow is used on Fedora and Windows 11. Hard-link publication requires the vault root and course to share a filesystem with hard-link support; otherwise the import returns a copy error and cleans up the staged file. Windows compilation and a junction/collision smoke test remain required before closing issue #32.
+
+**Security impact:** Staging and destination resolution stay beneath the opened vault handle, so replacing or moving a course path cannot redirect the write outside that vault. Final-name creation fails if any file or link already occupies it. Failed imports remove the temporary file. No original or external source file is rewritten, and no network access is added.
+
+**Consequences:** Add `cap-std` for scoped directory operations and `getrandom` for unpredictable staging names. The same approach may be reused for later portable study-file writes after those workflows are separately designed.
 
 
 

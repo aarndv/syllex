@@ -522,6 +522,27 @@ mod tests {
     }
 
     #[test]
+    fn missing_selected_vault_remains_recorded_for_recovery() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("metadata.sqlite3");
+        let connection = open_at(&path).unwrap();
+        let missing = dir.path().join("moved-vault");
+        connection
+            .execute(
+                "INSERT INTO settings(key, value) VALUES ('selected_vault', ?1)",
+                params![missing.to_string_lossy()],
+            )
+            .unwrap();
+        drop(connection);
+
+        let reopened = open_at(&path).unwrap();
+        assert_eq!(
+            selected_vault_at(&reopened).unwrap(),
+            Some(missing.to_string_lossy().into_owned())
+        );
+    }
+
+    #[test]
     fn library_changes_preserve_sources_and_path_based_progress() {
         let dir = tempfile::tempdir().unwrap();
         let vault = dir.path().join("vault");
