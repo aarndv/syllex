@@ -25,6 +25,8 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Card | null>(null);
   const [deckName, setDeckName] = useState("");
+  const [renameName, setRenameName] = useState("");
+  const [renamingDeck, setRenamingDeck] = useState(false);
   const [error, setError] = useErrorState();
   const [saving, setSaving] = useState(false);
   const [loadVersion, setLoadVersion] = useState(0);
@@ -69,20 +71,23 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
     const name = deckName.trim();
     if (!name || !snapshot) { setError("Enter a deck name."); return; }
     const deck = { id: crypto.randomUUID(), name, cards: [] };
-    if (await persist([...snapshot.data.decks, deck])) { setSelectedId(deck.id); setDeckName(""); }
+    if (await persist([...snapshot.data.decks, deck])) { setSelectedId(deck.id); setDeckName(""); setRenamingDeck(false); }
   }
 
   async function renameDeck() {
     if (!selected || !snapshot) return;
-    const name = deckName.trim();
+    const name = renameName.trim();
     if (!name) { setError("Enter a deck name."); return; }
-    if (await persist(snapshot.data.decks.map((deck) => deck.id === selected.id ? { ...deck, name } : deck))) setDeckName("");
+    if (await persist(snapshot.data.decks.map((deck) => deck.id === selected.id ? { ...deck, name } : deck))) {
+      setRenamingDeck(false);
+      setRenameName("");
+    }
   }
 
   async function deleteDeck() {
     if (!selected || !snapshot || !window.confirm(`Delete deck “${selected.name}” and its ${selected.cards.length} cards?`)) return;
     const decks = snapshot.data.decks.filter((deck) => deck.id !== selected.id);
-    if (await persist(decks)) { setSelectedId(decks[0]?.id ?? null); setDraft(null); }
+    if (await persist(decks)) { setSelectedId(decks[0]?.id ?? null); setDraft(null); setRenamingDeck(false); }
   }
 
   async function saveCard() {
@@ -140,16 +145,32 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
     <h2>Flashcards</h2>
     {!snapshot ? <div><p>{error ? "Cards could not be loaded. The saved file remains available for recovery." : "Loading cards…"}</p><button type="button" onClick={() => setLoadVersion((value) => value + 1)}>Retry loading cards</button></div> : <>
       <div className="flashcards-layout">
-        <aside aria-label="Decks">
+        <aside className="flashcards-decks" aria-label="Decks">
           <h3>Decks</h3>
           {snapshot.data.decks.length === 0 && <p>No decks yet. Create one to start adding cards.</p>}
-          {snapshot.data.decks.map((deck) => <button type="button" key={deck.id} aria-current={selectedId === deck.id ? "true" : undefined} onClick={() => { setSelectedId(deck.id); setDraft(null); setDeckName(""); }}>{deck.name} ({deck.cards.length})</button>)}
-          <label htmlFor="deck-name">Deck name</label>
-          <input id="deck-name" maxLength={120} value={deckName} onChange={(e) => setDeckName(e.target.value)} />
-          <button type="button" disabled={saving} onClick={addDeck}>Create deck</button>
-          {selected && <><button type="button" disabled={saving || !deckName.trim()} onClick={renameDeck}>Rename selected deck</button><button type="button" disabled={saving} onClick={deleteDeck}>Delete selected deck</button></>}
+          <div className="flashcards-deck-list" role="group" aria-label="Choose a deck">
+            {snapshot.data.decks.map((deck) => <button type="button" className="flashcards-deck-button" key={deck.id} aria-current={selectedId === deck.id ? "true" : undefined}
+              onClick={() => { setSelectedId(deck.id); setDraft(null); setRenamingDeck(false); setRenameName(""); }}>
+              <span>{deck.name}</span><small>{deck.cards.length}</small>
+            </button>)}
+          </div>
+          <form className="flashcards-deck-form" onSubmit={(event) => { event.preventDefault(); void addDeck(); }}>
+            <h4>Create a deck</h4>
+            <label htmlFor="deck-name">Deck name</label>
+            <input id="deck-name" maxLength={120} value={deckName} placeholder="e.g. Biology review" onChange={(e) => setDeckName(e.target.value)} />
+            <button type="submit" className="flashcards-primary" disabled={saving || !deckName.trim()}>Create deck</button>
+          </form>
+          {selected && <div className="flashcards-deck-manage">
+            {renamingDeck ? <form onSubmit={(event) => { event.preventDefault(); void renameDeck(); }}>
+              <label htmlFor="rename-deck-name">Rename {selected.name}</label>
+              <input id="rename-deck-name" maxLength={120} value={renameName} onChange={(event) => setRenameName(event.target.value)} />
+              <div className="flashcards-actions"><button type="submit" className="flashcards-primary" disabled={saving || !renameName.trim()}>Save name</button><button type="button" onClick={() => setRenamingDeck(false)}>Cancel</button></div>
+            </form> : <button type="button" onClick={() => { setRenameName(selected.name); setRenamingDeck(true); }}>Rename deck</button>}
+            <button type="button" className="flashcards-danger" disabled={saving} onClick={deleteDeck}>Delete deck</button>
+          </div>}
         </aside>
-        <div>
+        <div className="flashcards-main">
+          {!selected && <div className="flashcards-empty"><h3>No deck selected</h3><p>Create a deck to add cards and start a review.</p></div>}
           {review && <section className="flashcards-review" aria-label="Review session">
             <h3>Review</h3>
             {review.complete ? <><p>Pass complete. {review.missed.length} missed of {review.cards.length}.</p>
@@ -166,12 +187,13 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
               <button type="button" onClick={() => setReview(null)}>End session</button>
             </>}
           </section>}
-          {selected && <><h3>{selected.name}</h3>
-            <button type="button" disabled={selected.cards.length === 0} onClick={() => setReview(startReview(selected.cards, shuffle))}>Review this deck</button>
-            <label><input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} /> Shuffle questions</label>
+          {selected && <><div className="flashcards-deck-heading"><div><h3>{selected.name}</h3><p>{selected.cards.length} {selected.cards.length === 1 ? "card" : "cards"}</p></div>
+            <button type="button" className="flashcards-primary" onClick={() => setDraft({ id: crypto.randomUUID(), question: "", answer: "", tag: null })}>Add card</button>
+          </div>
+            <div className="flashcards-review-options"><button type="button" disabled={selected.cards.length === 0} onClick={() => setReview(startReview(selected.cards, shuffle))}>Review this deck</button>
+              <label><input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} /> Shuffle questions</label></div>
             {selected.cards.length === 0 && <p>This deck has no cards.</p>}
-            <ul>{selected.cards.map((card) => <li key={card.id} id={`search-card-${card.id}`} className={searchTarget?.cardId === card.id ? "search-card-target" : undefined}><strong>{card.question}</strong><span>{searchTarget?.cardId === card.id ? card.answer : card.tag || "No tag"}</span><button type="button" onClick={() => setDraft({ ...card })}>Edit</button><button type="button" disabled={saving} onClick={() => void deleteCard(card)}>Delete</button></li>)}</ul>
-            <button type="button" onClick={() => setDraft({ id: crypto.randomUUID(), question: "", answer: "", tag: null })}>Add card</button>
+            <ul className="flashcards-card-list">{selected.cards.map((card) => <li key={card.id} id={`search-card-${card.id}`} className={searchTarget?.cardId === card.id ? "search-card-target" : undefined}><strong>{card.question}</strong><span>{searchTarget?.cardId === card.id ? card.answer : card.tag || "No tag"}</span><button type="button" onClick={() => setDraft({ ...card })}>Edit</button><button type="button" className="flashcards-danger" disabled={saving} onClick={() => void deleteCard(card)}>Delete</button></li>)}</ul>
             <div className="flashcards-import">
               <h4>Import and export</h4>
               <label htmlFor="card-separator">Question/answer separator</label>
@@ -192,14 +214,14 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
               onClick={() => setReview(startReview(allCards.filter((card) => card.tag && selectedTags.includes(card.tag)), shuffle))}>Review selected tags</button>
             {selectedTags.length > 0 && !allCards.some((card) => card.tag && selectedTags.includes(card.tag)) && <p>No cards match those tags.</p>}
           </section>}
-          {draft && selected && <form onSubmit={(e) => { e.preventDefault(); void saveCard(); }}>
+          {draft && selected && <form className="flashcards-card-form" onSubmit={(e) => { e.preventDefault(); void saveCard(); }}>
             <h4>{selected.cards.some((card) => card.id === draft.id) ? "Edit card" : "New card"}</h4>
             <label htmlFor="card-question">Question</label><textarea id="card-question" required maxLength={10000} value={draft.question} onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
             <label htmlFor="card-answer">Answer</label><textarea id="card-answer" required maxLength={10000} value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
             <label htmlFor="card-tag">Tag (optional)</label><input id="card-tag" list="card-tag-suggestions" maxLength={120} value={draft.tag ?? ""} onChange={(e) => setDraft({ ...draft, tag: e.target.value })} />
             <datalist id="card-tag-suggestions">{tags.map((tag) => <option key={tag} value={tag} />)}</datalist>
             <p>Tags are plain text. Changing a course or module name will not change saved tags.</p>
-            <button type="submit" disabled={saving}>Save card</button><button type="button" onClick={() => setDraft(null)}>Cancel</button>
+            <div className="flashcards-actions"><button type="submit" className="flashcards-primary" disabled={saving}>Save card</button><button type="button" onClick={() => setDraft(null)}>Cancel</button></div>
           </form>}
         </div>
       </div>

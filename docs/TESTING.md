@@ -54,6 +54,7 @@ Cover critical workflows:
 - Opening and navigating a PDF
 - Restoring reading progress
 - Creating, editing, deleting, importing, exporting, and reviewing flashcards
+- Flashcards in both themes: enter a deck name, create and rename a deck, edit a card, toggle shuffle and tags, and confirm field text, selected deck state, buttons, and keyboard focus remain legible at 800×600 and narrow widths
 - Copying a vault with portable cards, notes, highlights, and library overrides between Fedora and Windows
 - Editing and recovering a companion note beside a module
 - Missing LibreOffice behavior
