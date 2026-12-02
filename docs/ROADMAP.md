@@ -58,7 +58,7 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 
 - [x] Render existing `.md` course modules safely and read-only inside the library.
 - [x] Create one Markdown companion note for a module on first opening its Notes pane, inside the managed vault directory.
-- [x] Default to a side-by-side document and rendered, directly editable note; offer document-only, note-only, and raw Markdown modes.
+- [x] Default to a side-by-side document and rendered, directly editable note; offer a close control, note-only view, and raw Markdown mode.
 - [x] Autosave text-focused notes with status, atomic writes, and external-conflict handling.
 - [x] Keep notes discoverable through their module and provide an Unlinked Notes recovery/relink view when a target disappears.
 - [ ] Verify source immutability and note portability across Fedora and Windows.
@@ -75,7 +75,7 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 ## M9 — Later vault archive and reading enhancements
 
 - [x] Export a full-vault ZIP to a user-selected external location without changing course files; define guided restore and collision handling separately.
-- [x] Add portable page bookmarks with recovery for missing or changed modules (issue #25).
+- [ ] Add page bookmarks in a future release after revisiting issue #25; no bookmark controls or writes belong in the current app.
 - [x] Add plain-text comments to existing highlights in the full reader, with read-only display in the selected workspace pane (issue #57).
 - [x] Add companion-note page links after their requirements are settled.
 

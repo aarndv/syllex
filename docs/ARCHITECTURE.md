@@ -112,7 +112,7 @@ The original document bytes are never rewritten.
 
 ## File watching
 
-The first personal release watches only the selected vault and refreshes the visible library after external changes. Validate watcher paths, debounce bursts, and keep manual Refresh available when watching fails. An open document that changes on disk shows a reload notice; Syllex does not replace the reader contents without the user's action. Notes use separate external-change conflict handling before autosave.
+The first personal release watches only the selected vault and refreshes the visible library after external changes. Validate watcher paths, ignore file-access events from reading modules, debounce content-change bursts, and keep manual Refresh available when watching fails. An open document that changes on disk shows a reload notice; Syllex does not replace the reader contents without the user's action. Notes use separate external-change conflict handling before autosave.
 
 ## Error model
 

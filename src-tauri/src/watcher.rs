@@ -1,4 +1,7 @@
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{
+    event::{EventKind, ModifyKind},
+    RecommendedWatcher, RecursiveMode, Watcher,
+};
 use serde::Serialize;
 use std::{
     path::{Component, Path},
@@ -59,6 +62,15 @@ fn scoped_relative(root: &Path, path: &Path) -> Option<String> {
     Some(relative.to_string_lossy().into_owned())
 }
 
+fn changes_vault_content(kind: &EventKind) -> bool {
+    matches!(
+        kind,
+        EventKind::Create(_)
+            | EventKind::Modify(ModifyKind::Data(_) | ModifyKind::Name(_) | ModifyKind::Any)
+            | EventKind::Remove(_)
+    )
+}
+
 pub fn start(app: &tauri::AppHandle, state: &WatchState, root: &Path) -> Result<(), String> {
     let root = root
         .canonicalize()
@@ -72,6 +84,9 @@ pub fn start(app: &tauri::AppHandle, state: &WatchState, root: &Path) -> Result<
     let mut watcher =
         notify::recommended_watcher(move |result: notify::Result<notify::Event>| match result {
             Ok(event) => {
+                if !changes_vault_content(&event.kind) {
+                    return;
+                }
                 let paths: Vec<_> = event
                     .paths
                     .iter()
@@ -141,5 +156,18 @@ mod tests {
             collect_burst(&rx, vec!["b.pdf".into()], Duration::from_millis(1)),
             vec!["a.pdf", "b.pdf"]
         );
+    }
+
+    #[test]
+    fn reading_a_module_does_not_report_a_content_change() {
+        use notify::event::{AccessKind, CreateKind, MetadataKind, ModifyKind, RemoveKind};
+        assert!(!changes_vault_content(&EventKind::Access(AccessKind::Any)));
+        assert!(!changes_vault_content(&EventKind::Any));
+        assert!(!changes_vault_content(&EventKind::Modify(
+            ModifyKind::Metadata(MetadataKind::Any)
+        )));
+        assert!(changes_vault_content(&EventKind::Create(CreateKind::Any)));
+        assert!(changes_vault_content(&EventKind::Modify(ModifyKind::Any)));
+        assert!(changes_vault_content(&EventKind::Remove(RemoveKind::Any)));
     }
 }

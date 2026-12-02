@@ -1,12 +1,16 @@
 .companion-note-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #15281d; color: #edf4ee; border-left: 1px solid #41634c; }
-.companion-note-header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem .85rem; border-bottom: 1px solid #41634c; }
+.companion-note-header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .55rem .75rem; border-bottom: 1px solid #41634c; }
 .companion-note-header strong { margin-right: auto; }
 .companion-note-header span { font-size: .78rem; color: #bdd1c1; }
 .companion-note-panel button { padding: .35rem .55rem; border: 1px solid #55745c; border-radius: 4px; background: #264a34; color: inherit; cursor: pointer; }
+.companion-note-header .companion-mode-button { display: inline-flex; align-items: center; gap: .35rem; }
+.companion-note-header .companion-close-button { display: inline-grid; place-items: center; width: 2rem; height: 2rem; padding: 0; }
 .companion-note-panel button:focus-visible, .companion-note-panel textarea:focus-visible, .companion-note-panel .tiptap:focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
 .companion-formatted { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.companion-format-toolbar { display: flex; flex-wrap: wrap; gap: .35rem; padding: .5rem .65rem; border-bottom: 1px solid #41634c; }
-.companion-editor-scroll { overflow: auto; flex: 1; min-height: 0; padding: .75rem 1rem; }
+.companion-format-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; padding: .4rem .65rem; border-bottom: 1px solid #41634c; }
+.companion-format-toolbar button { display: inline-grid; place-items: center; min-width: 2rem; min-height: 2rem; }
+.companion-format-toolbar button[aria-pressed="true"] { background: #6a9d75; color: #07140d; }
+.companion-editor-scroll { overflow: auto; flex: 1; min-height: 0; padding: .75rem 1rem; cursor: text; }
 .companion-editor-scroll .tiptap { min-height: 100%; line-height: 1.55; outline: none; }
 .companion-editor-scroll .tiptap :first-child { margin-top: 0; }
 .companion-editor-scroll .tiptap a { color: #9bd5ae; }
