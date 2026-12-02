@@ -430,3 +430,19 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Consequences:** Add `cap-std` for scoped directory operations and `getrandom` for unpredictable staging names. The same approach may be reused for later portable study-file writes after those workflows are separately designed.
 
+## D-032 — Recover legacy presentation preview highlights
+
+**Status:** Accepted
+
+**Decision:** During the initial SQLite-to-portable study migration, if a highlight's referenced sibling `.ppt.pdf` or `.pptx.pdf` file is missing, Syllex may associate that highlight with the exact sibling `.ppt` or `.pptx` source file. The source must pass the existing vault containment, regular-file, supported-type, and link checks. An existing preview is used as-is; no general filename, case-insensitive, or cross-folder matching is allowed. Missing ordinary PDFs continue to block migration for recovery.
+
+**Evidence and reason:** Existing Windows installations can retain legacy highlight rows for presentation preview PDFs after the source presentation remains available in the library. The reader opens the validated source presentation and generates its preview in the application cache, so a missing old preview path should not make that source appear missing during study-data migration. Exact suffix removal is the only compatibility mapping needed for this report.
+
+**Alternatives:** Keep blocking migration until the user manually edits the legacy SQLite database; this leaves the warning recurring and portable data unavailable. Search by basename or case-insensitive filename; this could silently attach marks to a different module and is rejected.
+
+**Cross-platform impact:** The mapping uses `Path` operations and validation shared by Fedora and Windows 11. It applies only during the initial migration and produces the same vault-relative `.ppt`/`.pptx` identity on both systems.
+
+**Security impact:** The fallback runs only after confirming the referenced preview does not exist, derives one exact sibling path, and then uses the existing canonicalization, vault containment, path-component, and type checks. No source file is written. Legacy SQLite remains intact for recovery.
+
+**Consequences:** Highlight fingerprints are computed from the presentation source bytes. If conversion output changes page geometry, existing highlight positions may need user review; ordinary missing or changed modules are not inferred or reassigned.
+

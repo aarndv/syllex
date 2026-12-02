@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashSet},
-    fs::File,
+    fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
 };
@@ -110,6 +110,37 @@ fn relative_existing(
     Ok((relative, absolute))
 }
 
+fn legacy_highlight_source(root: &Path, path: &Path) -> Result<(String, PathBuf), String> {
+    match relative_existing(root, path, Some(false)) {
+        Ok(existing) => Ok(existing),
+        Err(error) => {
+            let is_missing = fs::symlink_metadata(path)
+                .is_err_and(|cause| cause.kind() == std::io::ErrorKind::NotFound);
+            if !is_missing {
+                return Err(error);
+            }
+
+            // Older presentation highlights could be keyed to a sibling PDF
+            // produced by appending `.pdf` to the source name. Recover only
+            // that exact missing-preview pattern, never a general filename
+            // match, and still validate the source through the vault boundary.
+            let candidate = path.with_file_name(path.file_stem().ok_or(error.clone())?);
+            if !candidate
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .is_some_and(|extension| {
+                    ["ppt", "pptx"]
+                        .iter()
+                        .any(|supported| extension.eq_ignore_ascii_case(supported))
+                })
+            {
+                return Err(error);
+            }
+            relative_existing(root, &candidate, Some(false))
+        }
+    }
+}
+
 fn read_legacy(root: &Path, highlights_db: &Path, metadata_db: &Path) -> Result<StudyData, String> {
     let mut data = StudyData::default();
     let mut case_keys = HashSet::new();
@@ -143,7 +174,7 @@ fn read_legacy(root: &Path, highlights_db: &Path, metadata_db: &Path) -> Result<
                 if !source.starts_with(root) {
                     continue;
                 }
-                let (relative, absolute) = relative_existing(root, source, Some(false))?;
+                let (relative, absolute) = legacy_highlight_source(root, source)?;
                 if !["pdf", "ppt", "pptx"].contains(
                     &absolute
                         .extension()
@@ -486,6 +517,56 @@ mod tests {
         );
         assert!(h_path.exists() && m_path.exists());
         assert_eq!(std::fs::read(module).unwrap(), b"original");
+    }
+
+    #[test]
+    fn migrates_highlights_from_missing_presentation_preview_to_source() {
+        let root = tempfile::tempdir().unwrap();
+        let app_data = tempfile::tempdir().unwrap();
+        let source = root.path().join("Module 5 - Activities.pptx");
+        std::fs::write(&source, b"presentation source").unwrap();
+        let canonical_root = root.path().canonicalize().unwrap();
+        let missing_preview = canonical_root.join("Module 5 - Activities.pptx.pdf");
+        assert!(!missing_preview.exists());
+
+        let highlights_path = app_data.path().join("highlights.sqlite3");
+        let highlights = Connection::open(&highlights_path).unwrap();
+        highlights.execute_batch("CREATE TABLE highlights(id TEXT PRIMARY KEY, document_path TEXT, page_number INTEGER, color TEXT, rects_json TEXT, created_at TEXT); PRAGMA user_version=1;").unwrap();
+        highlights
+            .execute(
+                "INSERT INTO highlights VALUES (?1, ?2, 1, 'gold', '[{\"x\":0.1,\"y\":0.1,\"width\":0.2,\"height\":0.2}]', 'now')",
+                params!["12345678-1234", missing_preview.to_string_lossy()],
+            )
+            .unwrap();
+
+        ensure_migrated(
+            root.path(),
+            &highlights_path,
+            &app_data.path().join("metadata.sqlite3"),
+        )
+        .unwrap();
+
+        let (data, _) = read(root.path()).unwrap().unwrap();
+        let migrated = &data.highlights["Module 5 - Activities.pptx"];
+        assert_eq!(migrated.sha256, hash_file(&source).unwrap());
+        assert_eq!(migrated.items.len(), 1);
+        assert_eq!(migrated.items[0].id, "12345678-1234");
+        assert!(highlights_path.exists());
+        assert_eq!(std::fs::read(source).unwrap(), b"presentation source");
+    }
+
+    #[test]
+    fn does_not_rebind_a_missing_ordinary_pdf_to_a_different_module() {
+        let root = tempfile::tempdir().unwrap();
+        let presentation = root.path().join("lecture.pptx");
+        std::fs::write(&presentation, b"presentation source").unwrap();
+        let missing_pdf = root.path().join("lecture.pdf");
+
+        let error = legacy_highlight_source(root.path(), &missing_pdf).unwrap_err();
+
+        assert!(error.contains("Referenced item is missing"));
+        assert!(!root.path().join(".syllex/records/study.json").exists());
+        assert_eq!(std::fs::read(presentation).unwrap(), b"presentation source");
     }
 
     #[test]
