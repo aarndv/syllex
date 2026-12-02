@@ -10,6 +10,7 @@ This document distinguishes the current implementation from the approved persona
 | Selected vault path and last-read page | Platform app-data SQLite (`metadata.sqlite3`) | Platform app data, per device |
 | Display and viewer preferences | Webview local storage | Per-device storage; migration to app-data SQLite remains separate work |
 | Highlights | Platform app-data SQLite (`highlights.sqlite3`) | Versioned portable files in the managed vault-root directory |
+| Page bookmarks | Versioned `records/bookmarks.json` in the managed vault-root directory | Portable vault data; source module SHA-256 prevents reassignment |
 | Hidden items and display-name overrides | Platform app-data SQLite (`metadata.sqlite3`) | Versioned portable files in the managed vault-root directory |
 | Bookshelf folder order | Versioned `.syllex/folder-order.json` (or a marked `.syllex-N` directory if the name is occupied) | Portable vault data |
 | Flashcard decks and cards | Versioned `records/cards.json` in the managed vault-root directory | Versioned portable files in the managed vault-root directory |
@@ -57,6 +58,7 @@ For a validated module:
 - color from the supported palette
 - one or more normalized page rectangles
 - creation time
+- optional plain-text comment on the existing highlight ID (issue #57; no independent page anchor)
 
 The current versioned `highlights.sqlite3` database uses canonical `document_path` and `rects_json`. M6 must migrate these records safely without losing geometry or colors. Highlights remain view overlays; no source PDF or converted presentation is edited. Thumbnails remain disposable cache content.
 

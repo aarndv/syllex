@@ -1,3 +1,4 @@
+pub mod bookmarks;
 pub mod card_io;
 pub mod cards;
 pub mod folder_order;
@@ -8,7 +9,9 @@ pub mod original;
 pub mod portable;
 pub mod ppt_converter;
 pub mod study;
+pub mod study_search;
 pub mod vault;
+pub mod vault_export;
 pub mod watcher;
 
 #[tauri::command]
@@ -45,6 +48,15 @@ fn scan_vault(app: tauri::AppHandle, path: String) -> Result<vault::VaultScanRes
 fn get_cards(app: tauri::AppHandle) -> Result<cards::CardSnapshot, String> {
     let root = metadata::selected_vault(&app)?.ok_or("No vault is selected")?;
     cards::read(std::path::Path::new(&root))
+}
+
+#[tauri::command]
+fn search_study_data(
+    app: tauri::AppHandle,
+    query: String,
+) -> Result<study_search::Results, String> {
+    let root = metadata::selected_vault(&app)?.ok_or("No vault is selected")?;
+    Ok(study_search::search(std::path::Path::new(&root), &query))
 }
 
 #[tauri::command]
@@ -209,6 +221,64 @@ fn delete_highlight(
 }
 
 #[tauri::command]
+fn list_bookmarks(app: tauri::AppHandle) -> Result<Vec<bookmarks::BookmarkGroup>, String> {
+    let root = note_root(&app)?;
+    bookmarks::list(std::path::Path::new(&root))
+}
+
+#[tauri::command]
+fn create_bookmark(
+    app: tauri::AppHandle,
+    module: String,
+    bookmark: bookmarks::Bookmark,
+) -> Result<(), String> {
+    let root = note_root(&app)?;
+    bookmarks::create(std::path::Path::new(&root), &module, bookmark)
+}
+
+#[tauri::command]
+fn rename_bookmark(
+    app: tauri::AppHandle,
+    module: String,
+    id: String,
+    name: String,
+) -> Result<(), String> {
+    let root = note_root(&app)?;
+    bookmarks::rename(std::path::Path::new(&root), &module, &id, &name)
+}
+
+#[tauri::command]
+fn remove_bookmark(app: tauri::AppHandle, module: String, id: String) -> Result<(), String> {
+    let root = note_root(&app)?;
+    bookmarks::remove(std::path::Path::new(&root), &module, &id)
+}
+
+#[tauri::command]
+fn resolve_bookmark(app: tauri::AppHandle, module: String, id: String) -> Result<u32, String> {
+    let root = note_root(&app)?;
+    bookmarks::resolve(std::path::Path::new(&root), &module, &id)
+}
+
+#[tauri::command]
+fn set_highlight_comment(
+    app: tauri::AppHandle,
+    vault_root: String,
+    relative_path: String,
+    id: String,
+    expected_comment: Option<String>,
+    comment: Option<String>,
+) -> Result<(), String> {
+    highlights::set_comment(
+        &app,
+        &vault_root,
+        &relative_path,
+        &id,
+        expected_comment,
+        comment,
+    )
+}
+
+#[tauri::command]
 fn create_vault(parent_dir: String, vault_name: String) -> Result<String, String> {
     vault::create_vault(parent_dir, &vault_name)
 }
@@ -313,14 +383,26 @@ fn relink_companion_note(
     notes::relink(std::path::Path::new(&note_root(&app)?), &id, &module)
 }
 
+#[tauri::command]
+fn page_link_status(app: tauri::AppHandle, id: String) -> Result<notes::PageLinkStatus, String> {
+    notes::page_link_status(std::path::Path::new(&note_root(&app)?), &id)
+}
+
+#[tauri::command]
+fn bind_page_links(app: tauri::AppHandle, id: String, rebind_changed: bool) -> Result<(), String> {
+    notes::bind_page_links(std::path::Path::new(&note_root(&app)?), &id, rebind_changed)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(watcher::WatchState::default())
+        .manage(vault_export::ExportState::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_cards,
+            search_study_data,
             watch_selected_vault,
             save_cards,
             preview_card_import,
@@ -340,6 +422,12 @@ pub fn run() {
             list_highlights,
             save_highlight,
             delete_highlight,
+            list_bookmarks,
+            create_bookmark,
+            rename_bookmark,
+            remove_bookmark,
+            resolve_bookmark,
+            set_highlight_comment,
             create_vault,
             list_subvaults,
             check_libreoffice_installed,
@@ -353,7 +441,11 @@ pub fn run() {
             save_companion_recovery,
             list_unlinked_notes,
             open_unlinked_note,
-            relink_companion_note
+            relink_companion_note,
+            page_link_status,
+            bind_page_links,
+            vault_export::export_vault_zip,
+            vault_export::cancel_vault_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

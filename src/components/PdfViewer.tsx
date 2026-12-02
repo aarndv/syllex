@@ -43,7 +43,10 @@ interface PdfViewerProps {
   allNodes: VaultNode[];
   initialPage?: number;
   initialSearchQuery?: string;
+  initialMatchIndex?: number;
+  initialNoteSearch?: { offset: number; query: string } | null;
   onSelectNode: (node: VaultNode) => void;
+  onOpenBookmarkNode: (node: VaultNode, page: number) => void;
   onAddFile: (folderRelPath?: string) => void;
   onRemoveItem: (relPath: string, isFolder: boolean) => void;
   onRenameItem?: (relPath: string, isFolder: boolean, currentName: string) => void;
@@ -51,6 +54,9 @@ interface PdfViewerProps {
   onOpenWorkspace: (page: number) => void;
   onClose: () => void;
 }
+
+interface PageBookmark { id: string; name: string; page_number: number }
+interface BookmarkGroup { module: string; status: "available" | "changed" | "missing"; items: PageBookmark[] }
 
 export type DocumentViewMode =
   | "original"
@@ -110,7 +116,10 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   allNodes,
   initialPage,
   initialSearchQuery,
+  initialMatchIndex,
+  initialNoteSearch,
   onSelectNode,
+  onOpenBookmarkNode,
   onAddFile,
   onRemoveItem,
   onRenameItem,
@@ -118,8 +127,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   onOpenWorkspace,
   onClose,
 }) => {
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">("both");
+  const [notesOpen, setNotesOpen] = useState(!!initialNoteSearch);
+  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">(initialNoteSearch ? "note" : "both");
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(true);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const toolsPanelId = useId();
@@ -142,6 +151,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   const [isResizing, setIsResizing] = useState<boolean>(false);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
+  const [sourceReloadVersion, setSourceReloadVersion] = useState(0);
   const [currentPage, setCurrentPage] = useState<number>(initialPage || 1);
   const [zoom, setZoom] = useState<number>(1.0);
   const [isFitWidth, setIsFitWidth] = useState<boolean>(false);
@@ -156,6 +166,13 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   const [, setProgressError] = useErrorState();
   const [filterToast, setFilterToast] = useState<string | null>(null);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [bookmarkGroups, setBookmarkGroups] = useState<BookmarkGroup[]>([]);
+  const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const [bookmarkName, setBookmarkName] = useState("");
+  const [editingBookmarkId, setEditingBookmarkId] = useState<string | null>(null);
+  const [editingBookmarkName, setEditingBookmarkName] = useState("");
+  const [, setBookmarkError] = useErrorState();
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [highlightEnabled, setHighlightEnabled] = useState(false);
   const [readingRulerEnabled, setReadingRulerEnabled] = useState(false);
   const [readingRulerSettingsOpen, setReadingRulerSettingsOpen] = useState(false);
@@ -174,6 +191,12 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   const [highlightToast, setHighlightToast] = useState<{ kind: "saved" | "erased"; highlight: Highlight } | null>(null);
   const [selectedHighlightId, setSelectedHighlightId] = useState<string | null>(null);
   const [focusHighlight, setFocusHighlight] = useState<HighlightFocus | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [commentSaving, setCommentSaving] = useState(false);
+  const selectedHighlight = highlights.find((item) => item.id === selectedHighlightId);
+
+  useEffect(() => { setCommentDraft(selectedHighlight?.comment ?? ""); }, [selectedHighlightId, selectedHighlight?.comment]);
 
   // In-PDF Text Search state
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(!!initialSearchQuery);
@@ -206,6 +229,59 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
   numPagesRef.current = numPages;
 
   const storageKey = `syllex_progress_${node.relative_path}`;
+
+  function findNode(nodes: VaultNode[], path: string): VaultNode | undefined {
+    for (const candidate of nodes) {
+      if (candidate.relative_path === path) return candidate;
+      const nested = findNode(candidate.children, path);
+      if (nested) return nested;
+    }
+    return undefined;
+  }
+
+  const refreshBookmarks = useCallback(async () => {
+    const groups = await invoke<BookmarkGroup[]>("list_bookmarks");
+    setBookmarkGroups(groups);
+    setBookmarkError(null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    invoke<BookmarkGroup[]>("list_bookmarks")
+      .then((groups) => { if (active) setBookmarkGroups(groups); })
+      .catch((cause: unknown) => { if (active) setBookmarkError(toUserFacingError(cause, "load bookmarks")); });
+    return () => { active = false; };
+  }, [vaultRoot, node.relative_path]);
+
+  async function changeBookmark(action: () => Promise<unknown>) {
+    if (bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      await action();
+      await refreshBookmarks();
+      setBookmarkName("");
+      setEditingBookmarkId(null);
+    } catch (cause) {
+      setBookmarkError(toUserFacingError(cause, "save this bookmark change"));
+    } finally {
+      setBookmarkBusy(false);
+    }
+  }
+
+  async function openBookmark(group: BookmarkGroup, bookmark: PageBookmark) {
+    try {
+      const page = await invoke<number>("resolve_bookmark", { module: group.module, id: bookmark.id });
+      const target = findNode(allNodes, group.module);
+      if (!target) throw new Error("Module is hidden or unavailable in the library. Restore or refresh it before opening this bookmark.");
+      if (group.module === node.relative_path) setCurrentPage(page);
+      else onOpenBookmarkNode(target, page);
+      setBookmarksOpen(false);
+      setBookmarkError(null);
+    } catch (cause) {
+      await refreshBookmarks().catch(() => {});
+      setBookmarkError(toUserFacingError(cause, "open this bookmark"));
+    }
+  }
 
   useEffect(() => {
     if (previousDrawerOpenRef.current === isDrawerOpen) return;
@@ -245,6 +321,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     let active = true;
     setHighlights([]);
     setSelectedHighlightId(null);
+    setCommentsOpen(false);
     setFocusHighlight(null);
     setHighlightError(null);
     setHighlightToast(null);
@@ -337,6 +414,35 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     setHighlightColor(color);
     setErasingHighlights(false);
     localStorage.setItem(HIGHLIGHT_COLOR_STORAGE_KEY, color);
+  }
+
+  async function saveComment(comment: string | null) {
+    if (!selectedHighlight || commentSaving) return;
+    const id = selectedHighlight.id;
+    setCommentSaving(true);
+    try {
+      await invoke("set_highlight_comment", { vaultRoot, relativePath: node.relative_path, id,
+        expectedComment: selectedHighlight.comment ?? null, comment });
+      setHighlights((current) => current.map((item) => item.id === id
+        ? { ...item, comment: comment ?? undefined } : item));
+      setCommentDraft(comment ?? "");
+      setHighlightError(null);
+    } catch (cause: unknown) {
+      setHighlightError(toUserFacingError(cause, "save this highlight comment"));
+    } finally {
+      setCommentSaving(false);
+    }
+  }
+
+  async function reloadComments() {
+    try {
+      const items = await invoke<Highlight[]>("list_highlights", { vaultRoot, relativePath: node.relative_path });
+      setHighlights(items);
+      setCommentDraft(items.find((item) => item.id === selectedHighlightId)?.comment ?? "");
+      setHighlightError(null);
+    } catch (cause: unknown) {
+      setHighlightError(toUserFacingError(cause, "reload highlight comments"));
+    }
   }
 
   function triggerFilterToast(mode: DocumentViewMode) {
@@ -450,7 +556,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
 
           // Asynchronously extract text for instant search
           setIsExtractingText(true);
-          extractLoadedPdfDocText(doc, `${vaultRoot}:${node.relative_path}`)
+          extractLoadedPdfDocText(doc)
             .then((extracted) => {
               if (isMounted) {
                 setDocPageTexts(extracted);
@@ -478,7 +584,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         void loadingTask.destroy();
       }
     };
-  }, [vaultRoot, node.relative_path]);
+  }, [vaultRoot, node.relative_path, sourceReloadVersion]);
 
   // Compute search matches
   const searchMatches = useMemo<PdfSearchMatch[]>(() => {
@@ -500,7 +606,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     if (searchMatches.length > 0) {
       // Find closest match to current page if possible
       let bestIdx = 0;
-      const pageMatchIdx = searchMatches.findIndex((m) => m.pageNum >= currentPage);
+      const exactMatchIdx = initialMatchIndex === undefined ? -1 : searchMatches.findIndex((m) => m.pageNum === initialPage && m.matchIndex === initialMatchIndex);
+      const pageMatchIdx = exactMatchIdx >= 0 ? exactMatchIdx : searchMatches.findIndex((m) => m.pageNum >= currentPage);
       if (pageMatchIdx !== -1) bestIdx = pageMatchIdx;
       jumpToMatch(bestIdx);
     } else {
@@ -890,6 +997,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </button>
             <OpenOriginalButton relativePath={node.relative_path} />
             <button type="button" className="toolbar-btn" onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}>Notes</button>
+            <button type="button" className="toolbar-btn" aria-expanded={bookmarksOpen} aria-controls="reader-bookmarks"
+              onClick={() => setBookmarksOpen((open) => !open)}>Bookmarks</button>
             <span className="doc-title" title={node.name}>{node.name}</span>
             {settings.showReadingFilterIndicator && (
               <button
@@ -988,6 +1097,8 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                 style={{ backgroundColor: HIGHLIGHT_COLORS.find((color) => color.id === highlightColor)?.swatch }} />}
             </button>
             {selectedHighlightId && <button type="button" className="toolbar-btn" onClick={() => { void handleDeleteHighlight(selectedHighlightId); }}>Remove highlight</button>}
+            <button type="button" className="toolbar-btn" aria-expanded={commentsOpen} aria-controls="pdf-highlight-comments"
+              onClick={() => setCommentsOpen((open) => !open)} disabled={!highlights.length}>Comments</button>
             {/* Find in Document Button */}
             <button
               onClick={handleToggleSearch}
@@ -1082,6 +1193,48 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           </div>
           </div>
         </header>
+
+        {bookmarksOpen && <section id="reader-bookmarks" className="reader-bookmarks" aria-label="Page bookmarks">
+          <div className="reader-bookmarks-heading">
+            <h2>Page bookmarks</h2>
+            <button type="button" onClick={() => { void refreshBookmarks().catch((cause: unknown) => setBookmarkError(toUserFacingError(cause, "refresh bookmarks"))); }}>Refresh</button>
+          </div>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            const name = bookmarkName.trim();
+            if (!name) return;
+            void changeBookmark(() => invoke("create_bookmark", {
+              module: node.relative_path,
+              bookmark: { id: crypto.randomUUID(), name, page_number: currentPage },
+            }));
+          }}>
+            <label htmlFor="bookmark-name">Name for page {currentPage}</label>
+            <input id="bookmark-name" value={bookmarkName} maxLength={120} required
+              onChange={(event) => setBookmarkName(event.target.value)} placeholder={`Page ${currentPage}`} />
+            <button type="submit" disabled={bookmarkBusy || loading || !!error || !pdfDoc || bookmarkGroups.some((group) => group.module === node.relative_path && group.status !== "available")}>Save bookmark</button>
+          </form>
+          {bookmarkGroups.length === 0 && <p>No bookmarks yet.</p>}
+          {bookmarkGroups.map((group) => <div key={group.module} className="reader-bookmark-group">
+            <h3>{group.module === node.relative_path ? "This module" : group.module}</h3>
+            {group.status !== "available" && <p role="status">{group.status === "missing" ? "Module missing" : "Module changed"}. These bookmarks are kept for recovery and cannot be opened.</p>}
+            <ul>{group.items.map((bookmark) => <li key={bookmark.id}>
+              {editingBookmarkId === bookmark.id ? <form onSubmit={(event) => {
+                event.preventDefault();
+                void changeBookmark(() => invoke("rename_bookmark", { module: group.module, id: bookmark.id, name: editingBookmarkName.trim() }));
+              }}>
+                <label htmlFor={`bookmark-edit-${bookmark.id}`}>Bookmark name</label>
+                <input id={`bookmark-edit-${bookmark.id}`} value={editingBookmarkName} maxLength={120} required onChange={(event) => setEditingBookmarkName(event.target.value)} />
+                <button type="submit" disabled={bookmarkBusy}>Save name</button>
+                <button type="button" onClick={() => setEditingBookmarkId(null)}>Cancel</button>
+              </form> : <>
+                <span>{bookmark.name} · Page {bookmark.page_number}</span>
+                {group.status === "available" && <button type="button" onClick={() => { void openBookmark(group, bookmark); }}>Open</button>}
+                {group.status === "available" && <button type="button" onClick={() => { setEditingBookmarkId(bookmark.id); setEditingBookmarkName(bookmark.name); }}>Rename</button>}
+                <button type="button" disabled={bookmarkBusy} onClick={() => { void changeBookmark(() => invoke("remove_bookmark", { module: group.module, id: bookmark.id })); }}>Remove</button>
+              </>}
+            </li>)}</ul>
+          </div>)}
+        </section>}
 
         {highlightEnabled && !loading && !error && pdfDoc && (
           <div className="pdf-highlight-palette" role="group" aria-label="Highlighter controls">
@@ -1193,6 +1346,31 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           </div>
         )}
 
+        {commentsOpen && <section id="pdf-highlight-comments" className="pdf-highlight-comments" aria-label="Highlight comments">
+          <label>Highlight
+            <select value={selectedHighlightId ?? ""} disabled={commentSaving} onChange={(event) => {
+              const item = highlights.find((highlight) => highlight.id === event.target.value);
+              setSelectedHighlightId(item?.id ?? null);
+              if (item) setFocusHighlight({ id: item.id, pageNumber: item.page_number, sequence: Date.now() });
+            }}>
+              <option value="">Choose a highlight</option>
+              {highlights.map((item, index) => <option key={item.id} value={item.id}>
+                Page {item.page_number}, highlight {index + 1}{item.comment ? " — commented" : ""}
+              </option>)}
+            </select>
+          </label>
+          {selectedHighlight && <div className="pdf-highlight-comment-editor">
+            <label>Comment on page {selectedHighlight.page_number}
+              <textarea value={commentDraft} maxLength={4000} rows={3}
+                onChange={(event) => setCommentDraft(event.target.value)} placeholder="Add a plain-text comment" />
+            </label>
+            <button type="button" disabled={commentSaving || !commentDraft.trim() || commentDraft === (selectedHighlight.comment ?? "")}
+              onClick={() => { void saveComment(commentDraft); }}>Save comment</button>
+            {selectedHighlight.comment && <button type="button" disabled={commentSaving}
+              onClick={() => { void saveComment(null); }}>Remove comment</button>}
+            <button type="button" disabled={commentSaving} onClick={() => { void reloadComments(); }}>Reload comments</button>
+          </div>}
+        </section>}
         {notesOpen && <nav className="companion-layout-controls" aria-label="Reader layout">
           {(["both", "document", "note"] as const).map((layout) => <button key={layout} type="button"
             aria-pressed={noteLayout === layout} onClick={() => setNoteLayout(layout)}>
@@ -1242,7 +1420,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               <PdfPageSidebar pdfDoc={pdfDoc} currentPage={currentPage} highlights={highlights}
                 width={settings.pageSidebarWidth} scale={settings.thumbnailScale} dock={settings.pageSidebarDock} viewMode={viewMode}
                 selectedHighlightId={selectedHighlightId} onPageSelect={setCurrentPage}
-                onHighlightSelect={(focus) => { setSelectedHighlightId(focus.id); setFocusHighlight(focus); }} />
+                onHighlightSelect={(focus) => { setSelectedHighlightId(focus.id); setFocusHighlight(focus); setCommentsOpen(true); }} />
             )}
             <PdfJsViewer
               pdfDoc={pdfDoc}
@@ -1258,6 +1436,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               onCreateHighlight={(pageNumber, rects) => { void handleCreateHighlight(pageNumber, rects); }}
               onEraseHighlight={(id) => { void handleDeleteHighlight(id); }}
               focusHighlight={focusHighlight}
+              searchHit={isSearchOpen && activeMatch ? { ...activeMatch, text: searchQuery.trim() } : null}
               sidebarVisible={settings.pageSidebarVisible}
               sidebarWidth={settings.pageSidebarWidth}
               sidebarDock={settings.pageSidebarDock}
@@ -1283,7 +1462,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </>
           )}
         </main>
-        {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} />}
+        {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} initialSearch={initialNoteSearch} currentPage={!loading && pdfDoc ? currentPage : undefined}
+          onNavigatePage={(page) => {
+            if (loading || !pdfDoc) return "The document is still loading. Try the link again when it is ready.";
+            if (page < 1 || page > numPages) return `Page ${page} is outside this document (1–${numPages}). The link was not changed.`;
+            setCurrentPage(page);
+            if (noteLayout === "note") setNoteLayout("both");
+            return null;
+          }}
+          onReloadSource={() => setSourceReloadVersion((value) => value + 1)} />}
         </div>
       </div>
     </div>

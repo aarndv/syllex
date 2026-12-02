@@ -35,6 +35,17 @@
   animation: pdfOverlayFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.reader-bookmarks { max-height: 35vh; overflow: auto; padding: 0.8rem 1rem; background: #fbf9f4; color: #1b3627; border-bottom: 1px solid #b9c8b9; }
+.reader-bookmarks-heading { display: flex; align-items: center; gap: 1rem; }
+.reader-bookmarks h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+.reader-bookmarks h3 { font-size: 0.9rem; margin: 0.7rem 0 0.3rem; }
+.reader-bookmarks form, .reader-bookmarks li { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.reader-bookmarks ul { margin: 0; padding-left: 1.3rem; }
+.reader-bookmarks li { margin: 0.3rem 0; }
+.reader-bookmarks input { max-width: 17rem; padding: 0.3rem; }
+.reader-bookmarks button { padding: 0.3rem 0.5rem; cursor: pointer; }
+.reader-bookmarks :is(button, input):focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
+
 /* Collapsible & Resizable Drawer Sidebar */
 .pdf-drawer {
   width: 320px;
@@ -925,7 +936,19 @@ html[data-theme="light"] .pdf-highlight-palette {
 .pdf-highlight-tape.color-blue { background: #82b9ed; }
 .pdf-highlight-tape.color-violet { background: #c2a5ef; }
 
+.pdf-highlight-comments { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: flex-start; flex-shrink: 0; max-height: 35vh; overflow: auto; padding: 0.6rem 1rem; background: #1b3627; color: #f5f3ec; border-bottom: 1px solid #7b8c7e; }
+.pdf-highlight-comments :is(select, textarea) { background: #fbf9f4; color: #143222; }
+.pdf-highlight-comments button { min-height: 32px; }
+html[data-theme="light"] .pdf-highlight-comments { background: #f7f5ef; color: #213529; }
+.pdf-highlight-comments label { display: grid; gap: 0.25rem; font-size: 0.8rem; }
+.pdf-highlight-comments select { max-width: min(20rem, 80vw); }
+.pdf-highlight-comment-editor { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: flex-end; }
+.pdf-highlight-comment-editor textarea { width: min(24rem, 75vw); resize: vertical; font: inherit; }
+.pdf-highlight-comments :is(button, select, textarea):focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
+
 .pdfjs-viewer-shell { --highlight-opacity: 0.38; --highlight-blend: multiply; }
+.syllex-search-hit-layer { position: absolute; inset: 0; z-index: 51; pointer-events: none; }
+.syllex-search-hit { position: absolute; background: rgba(255, 182, 0, .55); outline: 2px solid #e47400; border-radius: 2px; }
 .pdfjs-viewer-shell.mode-fast-dark,
 .pdfjs-viewer-shell.mode-dark-sepia,
 .pdfjs-viewer-shell.mode-high-contrast-dark,

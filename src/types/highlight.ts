@@ -25,6 +25,7 @@ export interface Highlight {
   page_number: number;
   color: HighlightColor;
   rects: HighlightRect[];
+  comment?: string;
 }
 
 export interface HighlightFocus {

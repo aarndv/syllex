@@ -19,6 +19,20 @@ pub struct Highlight {
     pub page_number: u32,
     pub color: String,
     pub rects: Vec<HighlightRect>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+}
+
+fn validate_comment(comment: &str) -> Result<(), String> {
+    if comment.trim().is_empty()
+        || comment.chars().count() > 4_000
+        || comment
+            .chars()
+            .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err("Invalid highlight comment".into());
+    }
+    Ok(())
 }
 
 fn validated_document(vault_root: &str, relative_path: &str) -> Result<PathBuf, String> {
@@ -95,6 +109,9 @@ fn open_for_app(app: &tauri::AppHandle) -> Result<Connection, String> {
 }
 
 pub(crate) fn validate_highlight(highlight: &Highlight) -> Result<(), String> {
+    if let Some(comment) = &highlight.comment {
+        validate_comment(comment)?;
+    }
     if highlight.id.len() > 64
         || highlight.id.len() < 8
         || !highlight
@@ -136,6 +153,52 @@ pub(crate) fn validate_highlight(highlight: &Highlight) -> Result<(), String> {
     Ok(())
 }
 
+pub fn set_comment(
+    app: &tauri::AppHandle,
+    vault_root: &str,
+    relative_path: &str,
+    id: &str,
+    expected_comment: Option<String>,
+    comment: Option<String>,
+) -> Result<(), String> {
+    if let Some(value) = &comment {
+        validate_comment(value)?;
+    }
+    let _ = validated_document(vault_root, relative_path)?;
+    let (mut study, revision) = crate::study::selected_read(app, Path::new(vault_root))?
+        .ok_or("Portable study data is unavailable")?;
+    let key = relative_path.replace('\\', "/");
+    let entry = study
+        .highlights
+        .get_mut(&key)
+        .ok_or("Highlight is unavailable")?;
+    if !crate::study::fingerprint_matches(Path::new(vault_root), &key, &entry.sha256)? {
+        return Err(
+            "This module changed since its highlights were saved; study data needs recovery".into(),
+        );
+    }
+    let item = entry
+        .items
+        .iter_mut()
+        .find(|item| item.id == id)
+        .ok_or("Highlight is unavailable")?;
+    update_comment(item, expected_comment.as_deref(), comment)?;
+    crate::study::save(Path::new(vault_root), &study, Some(&revision))?;
+    Ok(())
+}
+
+fn update_comment(
+    item: &mut Highlight,
+    expected_comment: Option<&str>,
+    comment: Option<String>,
+) -> Result<(), String> {
+    if item.comment.as_deref() != expected_comment {
+        return Err("Highlight comment changed outside this editor; reload before saving".into());
+    }
+    item.comment = comment;
+    Ok(())
+}
+
 pub fn list(
     app: &tauri::AppHandle,
     vault_root: &str,
@@ -171,6 +234,7 @@ pub fn list(
                 page_number: row.get(1)?,
                 color: row.get(2)?,
                 rects,
+                comment: None,
             })
         })
         .map_err(|_| "Could not read highlights".to_string())?;
@@ -331,6 +395,7 @@ mod tests {
                 width: 0.2,
                 height: 0.1,
             }],
+            comment: None,
         };
         assert!(validate_highlight(&highlight).is_err());
     }
@@ -350,9 +415,40 @@ mod tests {
                     width: 0.2,
                     height: 0.1,
                 }],
+                comment: None,
             };
             assert!(validate_highlight(&highlight).is_ok(), "{color}");
         }
+    }
+
+    #[test]
+    fn validates_plain_text_comments() {
+        assert!(validate_comment("Reason for this mark\nSecond line").is_ok());
+        assert!(validate_comment("  ").is_err());
+        assert!(validate_comment("bad\0text").is_err());
+        assert!(validate_comment(&"a".repeat(4_001)).is_err());
+    }
+
+    #[test]
+    fn stale_comment_edit_preserves_current_value_and_mark() {
+        let mut item = Highlight {
+            id: "12345678".into(),
+            page_number: 3,
+            color: "gold".into(),
+            rects: vec![HighlightRect {
+                x: 0.1,
+                y: 0.2,
+                width: 0.3,
+                height: 0.4,
+            }],
+            comment: Some("newer".into()),
+        };
+        let original = item.clone();
+        assert!(update_comment(&mut item, Some("older"), Some("lost".into())).is_err());
+        assert_eq!(item, original);
+        update_comment(&mut item, Some("newer"), None).unwrap();
+        assert!(item.comment.is_none());
+        assert_eq!(item.rects, original.rects);
     }
 
     #[test]

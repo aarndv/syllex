@@ -169,6 +169,7 @@ fn read_legacy(root: &Path, highlights_db: &Path, metadata_db: &Path) -> Result<
                     color,
                     rects: serde_json::from_str(&rects)
                         .map_err(|_| "Legacy highlight geometry is invalid".to_string())?,
+                    comment: None,
                 };
                 crate::highlights::validate_highlight(&item)?;
                 let entry = data
@@ -380,7 +381,10 @@ pub fn selected_read(
 }
 
 pub fn fingerprint_matches(root: &Path, relative: &str, expected: &str) -> Result<bool, String> {
-    let (_, path) = relative_existing(root, &root.join(relative), Some(false))?;
+    let (resolved, path) = relative_existing(root, &root.join(relative), Some(false))?;
+    if resolved != relative {
+        return Ok(false);
+    }
     Ok(hash_file(&path)? == expected)
 }
 
@@ -406,6 +410,43 @@ pub fn library_entry_matches(root: &Path, relative: &str, entry: &LibraryEntry) 
 mod tests {
     use super::*;
     use rusqlite::params;
+    #[test]
+    fn upgrades_v1_study_record_without_losing_highlight_geometry() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("lecture.pdf"), b"original").unwrap();
+        let managed = crate::portable::ensure(root.path()).unwrap();
+        std::fs::create_dir_all(managed.join("records")).unwrap();
+        let path = managed.join("records/study.json");
+        let original = serde_json::json!({"version": 1, "data": {
+            "highlights": {"lecture.pdf": {"sha256": hash_file(&root.path().join("lecture.pdf")).unwrap(), "items": [{
+                "id": "12345678", "page_number": 2, "color": "gold", "rects": [{"x": 0.1, "y": 0.2, "width": 0.3, "height": 0.4}]
+            }]}}, "library": {}
+        }});
+        std::fs::write(&path, serde_json::to_vec(&original).unwrap()).unwrap();
+        let (mut data, revision) = read(root.path()).unwrap().unwrap();
+        let mark = &mut data.highlights.get_mut("lecture.pdf").unwrap().items[0];
+        assert!(mark.comment.is_none());
+        mark.comment = Some("Exam explanation".into());
+        save(root.path(), &data, Some(&revision)).unwrap();
+        let upgraded: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(upgraded["version"], 2);
+        assert_eq!(
+            upgraded["data"]["highlights"]["lecture.pdf"]["items"][0]["rects"],
+            original["data"]["highlights"]["lecture.pdf"]["items"][0]["rects"]
+        );
+        assert_eq!(
+            read(root.path()).unwrap().unwrap().0.highlights["lecture.pdf"].items[0]
+                .comment
+                .as_deref(),
+            Some("Exam explanation")
+        );
+        assert_eq!(
+            std::fs::read(root.path().join("lecture.pdf")).unwrap(),
+            b"original"
+        );
+    }
+
     #[test]
     fn migrates_populated_databases_once_and_keeps_legacy_sources() {
         let root = tempfile::tempdir().unwrap();
@@ -536,6 +577,7 @@ mod tests {
                     width: 0.2,
                     height: 0.2,
                 }],
+                comment: None,
             }],
         };
         let library_entry = LibraryEntry {

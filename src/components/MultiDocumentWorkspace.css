@@ -401,6 +401,10 @@
 .workspace-highlight-toast { display: flex; align-items: center; gap: 0.5rem; max-width: 100%; }
 .workspace-highlight-toast button { min-height: 25px; }
 
+.workspace-highlight-comments { position: absolute; z-index: 12; bottom: 0.5rem; left: 0.5rem; right: 0.5rem; max-height: 35%; overflow: auto; padding: 0.5rem; border: 1px solid #63826b; border-radius: 5px; background: #f8f7f1; color: #183522; box-shadow: 0 2px 12px #0005; font-size: 0.78rem; }
+.workspace-highlight-comments p { margin: 0.35rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace-highlight-comments span { font-weight: 600; }
+
 .workspace-drop-zones { position: absolute; inset: 0; z-index: 300; pointer-events: none; }
 .workspace-drop-zone {
   position: absolute;

@@ -24,6 +24,7 @@ Course vault   App-data SQLite  LibreOffice
 
 - Navigation and presentation
 - Course and module lists
+- Offline Quick Search ranking over the current Rust-scanned catalog: exact title, title prefix, title substring, folder path, bounded edit-distance title/path, then file type. The first 20 matches are shown; module opening still uses validated native read/conversion commands.
 - PDF.js viewer integration
 - Flashcard editor, import preview, tag selection, and session-only review
 - Rendered Markdown companion-note editor and raw Markdown mode
@@ -54,6 +55,8 @@ An identifiable, collision-safe Syllex directory at the selected vault root stor
 ### Application cache
 
 Stores disposable generated artifacts such as PowerPoint-to-PDF previews and PDF thumbnails. Cache entries may be rebuilt from their sources. Settings reports and clears only recognized generated presentation PDFs in the platform app cache; the clear action waits for active conversions and leaves original modules and app-data records untouched on Fedora and Windows.
+
+Quick Search keeps PDF.js page text in a bounded, session-only in-memory index (up to four million UTF-16 characters). Vault scans supply file size and modification time to reject stale entries; watcher events, vault switches, and presentation preview clearing invalidate entries. Search extracts one page at a time, yields between pages, and publishes results after each document batch. The reader extracts from the currently opened PDF again and maps the selected text offset to PDF.js text-layer spans, then draws and scrolls to a temporary visible marker. Source PDFs and presentations are never written by search. Fedora/WebKitGTK and Windows/WebView2 use the same browser APIs and PDF.js worker; optional LibreOffice is still required to search a presentation without an existing cached conversion.
 
 ## Module boundaries
 

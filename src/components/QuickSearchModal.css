@@ -222,6 +222,7 @@ html[data-theme="dark"] .quick-search-modal-card {
 
 .search-result-item {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 0.85rem;
   min-width: 0;
@@ -229,7 +230,10 @@ html[data-theme="dark"] .quick-search-modal-card {
   background: var(--search-field);
   border: 1px solid var(--search-border);
   border-radius: 7px;
+  color: inherit;
   cursor: pointer;
+  font: inherit;
+  text-align: left;
   user-select: none;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -241,6 +245,8 @@ html[data-theme="dark"] .quick-search-modal-card {
   background: var(--search-accent-soft);
   border-color: var(--search-accent);
 }
+
+.search-result-item:focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
 
 .search-result-item.content-result { border-left: 3px solid var(--search-accent); }
 
@@ -354,3 +360,4 @@ html[data-theme="dark"] .quick-search-modal-card {
   .quick-search-results-list { padding: 0.8rem 1.1rem; max-height: none; }
   .quick-search-footer { padding: 0.75rem 1.1rem; }
 }
+.search-result-item.study-result { width: 100%; text-align: left; font: inherit; cursor: pointer; }

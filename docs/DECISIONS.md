@@ -136,7 +136,7 @@ D-021 removes scheduling and persistent ratings from the personal-release plan.
 
 **Consequences:** The scanner must recognize `.md` files, and a native file copy command must validate target paths to ensure copied files stay within the selected vault.
 
-Issue #32 makes that copy atomic from the library's perspective: stage under the opened vault directory and publish into the validated course only when the destination name is unused, as detailed in D-025. A collision or failed copy leaves existing modules unchanged. This applies to Fedora and Windows 11 and adds no network access or writes to external source files.
+Issue #32 makes that copy atomic from the library's perspective: stage under the opened vault directory and publish into the validated course only when the destination name is unused, as detailed in D-031. A collision or failed copy leaves existing modules unchanged. This applies to Fedora and Windows 11 and adds no network access or writes to external source files.
 
 ## D-013 — Evidence-driven technology changes
 
@@ -320,7 +320,99 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 **Consequences:** The Windows installer workflow is manually dispatched. The personal release is not signed or publicly distributed by this decision.
 
-## D-025 — Directory handles for safe module imports
+## D-025 — Portable page bookmarks
+
+**Status:** Accepted
+
+**Decision:** Store PDF and presentation page bookmarks in a separate versioned `records/bookmarks.json` file in the Syllex-managed vault directory. A copied vault carries them between devices. Each module reference is a validated vault-relative POSIX path with a SHA-256 fingerprint; missing or changed modules retain their bookmarks for recovery and cannot be opened or edited as if they were the original file. Source modules are never written.
+
+**Reason:** The owner chose vault-owned bookmarks for issue #25. The existing portable record writer provides atomic replacement, revision checks, and a previous-version backup without changing or overwriting `study.json`, which already contains highlights and library choices.
+
+**Alternatives:** Device-local SQLite would lose bookmarks on a manual vault copy. Adding them to `study.json` would couple this feature to the migrated highlight/library snapshot and make older readers reject the new field. Writing PDF annotations would modify source modules.
+
+**Cross-platform impact:** `/`-separated relative identities, exact-case lookup, and case-collision rejection protect Fedora vaults copied to Windows 11. Rust validates each referenced file and uses the same portable writer on both systems. Windows runtime validation remains necessary.
+
+**Security impact:** Copied JSON and module paths are untrusted. Rust validates record shape, names, IDs, page numbers, paths, symbolic-link and Windows reparse components, and source fingerprints before opening or changing bookmarks. Writes stay under the identified managed directory, with no network access or source-module writes.
+
+**Consequences:** Old vaults require no migration: an absent bookmark record means an empty list. Unknown record versions fail without replacement. Recovery is explicit; a changed file at the same path is never silently treated as the bookmarked document.
+
+## D-026 — Plain-text comments on existing highlights
+
+**Status:** Accepted for issue #57
+
+**Decision:** A PDF or presentation highlight may have one optional plain-text comment. Create, edit, and remove it in the full reader; the selected workspace pane displays comments read-only. Comments follow the highlight in the existing portable `records/study.json` owner, never in the source module. Page bookmarks and links from companion notes remain separate later features.
+
+**Evidence and reason:** Existing highlights already mark text and arbitrary page rectangles and provide colors, page-preview tapes, and navigation. Attaching an explanation to a saved mark covers the approved additional study task without creating a second anchor or annotation type.
+
+**Alternatives:** A separate comments record would allow older releases to read highlights but would require cross-file consistency when highlights are removed. Free-standing page comments, ink, shapes, and note links exceed this issue.
+
+**Cross-platform impact:** Version 1 study records without comments load on Fedora and Windows; the next study write publishes version 2 while retaining IDs, pages, colors, and rectangles. An older release rejects version 2 rather than discarding unknown comment data. Vault-relative module identities and source fingerprints continue to protect manually copied vaults.
+
+**Security impact:** Rust validates bounded plain text and existing module identity and fingerprint before writes. React renders comments as text, never Markdown or HTML. Atomic revision-checked writes and backups preserve data when a vault file changes externally; originals remain read-only.
+
+**Consequences:** Comment edits require a full-reader selection and compare against the comment last shown to the editor, so concurrent edits produce a reload error. Missing or changed modules retain their records for recovery, with no automatic reattachment.
+## D-027 — Companion-note page links
+
+**Status:** Accepted
+
+**Decision:** A companion note can link only to a page of its associated PDF or presentation. The Markdown destination is `syllex:page/N` with a positive canonical decimal page number. The note index optionally stores `source_sha256` for its associated original module; link navigation requires that fingerprint to match the current source and the page to exist in the loaded document. A changed source pauses navigation and offers an explicit rebind. Relinking a bound note to another PDF or presentation binds the new source so its links follow that module. Missing modules, unsupported Markdown modules, unavailable presentation previews, and invalid pages never redirect elsewhere or alter note content.
+
+**Evidence and reason:** Issue #56 asks for a portable route back to a page, and the owner chose same-module targets, pause after source changes, and links that follow an explicitly relinked note. The existing portable note association already provides a vault-relative identity, while source fingerprints protect against silent attachment to changed content.
+
+**Alternatives:** Embedding a module path in every link would create cross-module identity and rename handling. Embedding a hash in every link would prevent links from following a relink without rewriting the note. Page-only links without a source fingerprint would silently follow a replaced file.
+
+**Cross-platform impact:** The Markdown destination and SHA-256 are platform independent; the existing vault-relative note association survives copying a whole vault between Fedora and Windows. Both copies must run a page-link-capable build because older builds reject the extended note index safely. Both WebKitGTK and WebView2 still need manual PDF and cached-presentation checks.
+
+**Security impact:** Only the exact custom destination is actionable in the companion editor. Rust validates the selected vault and associated module before reading its fingerprint; PDF.js supplies the actual loaded page count. No link operation changes an original module or converted preview.
+
+**Consequences:** Version-1 note-index entries gain an optional fingerprint field, without a migration or a new file. Existing unbound links require explicit binding, and source replacements require explicit rebinding before navigation resumes.
+## D-028 — Full-vault ZIP export
+
+**Status:** Accepted for issue #18
+
+**Decision:** Export every regular file in the selected vault hierarchy, including the already identified Syllex-managed directory, to a user-chosen ZIP outside the vault. Preserve relative hierarchy with `/` archive separators. Reject symbolic links, unreadable or nonportable names, case-insensitive archive collisions, and non-regular entries rather than silently omitting data. Report an empty course hierarchy explicitly while still including portable managed data when present. Never create managed data as a side effect of export. A destination that already exists is an error; stage in its parent and publish without replacement only after the ZIP is complete.
+
+**Evidence and reason:** Issue #18 requires a complete portable vault copy, clear failure/cancellation outcomes, and preservation of existing destination bytes. The managed directory defined by D-020 is the portable source of truth; app-data databases and preview caches live outside the vault and are not inputs.
+
+**Alternatives:** Copy the live SQLite database, overwrite an existing destination, skip linked or unreadable entries, or write a partially built ZIP directly to its final name. These lose portability or hide incomplete backups.
+
+**Cross-platform impact:** Rust constructs ZIP names from validated path components and uses ZIP64 for large files. Fedora and Windows 11 use the same archive layout; Windows-compatible component and case collision checks can reject a vault that exists on Fedora but cannot be safely restored on Windows. ZIP content is not an automatic restore operation.
+
+**Security impact:** Rust canonicalizes the selected vault and destination parent, refuses destinations inside the vault, checks every entry as a regular file or directory without following links, and streams file bytes rather than loading them in memory. Export never writes vault files. Changes to source files during export can make a snapshot inconsistent; source metadata is checked around each copy and such an export fails.
+
+**Dependency decision:** Add the Rust `zip` crate with deflate support for streaming ZIP64 archives and `cap-std` for vault-scoped file opens. Existing dependencies do not write ZIP archives or provide a cross-platform scoped file handle; invoking a platform ZIP command would add inconsistent availability and subprocess exposure. These add local dependencies but no runtime network access.
+
+**Consequences:** The UI uses a Save As dialog, native progress events, and cancellation. Failure or cancellation removes the staged archive and leaves any existing destination untouched. A later restore workflow must review collision handling independently.
+
+## D-029 — Manual restore of vault archives
+
+**Status:** Accepted for M9 issue #37
+
+**Decision:** Syllex does not provide a built-in guided ZIP restore. The owner manually extracts an exported archive to a folder and selects that folder as a vault. The exporter in issue #18 does not implement extraction or overwrite behavior.
+
+**Cross-platform impact:** The same relative ZIP layout is produced on Fedora and Windows 11. The owner chooses an extraction location and can then select the resulting folder on either platform; cross-platform archive transfer still requires manual validation.
+
+**Security impact:** Syllex does not accept archive paths or write extracted files. Manual extraction is handled by the user's chosen tool, so this decision grants no new filesystem write capability or authority to overwrite an existing vault.
+
+**Consequences:** Issue #18 proves archive creation and safety; manual extraction and selection need acceptance evidence before issue #37 is considered complete.
+
+## D-030 — Selected-vault note and card search
+
+**Status:** Accepted for issue #29
+
+**Decision:** Quick Search reads existing companion Markdown notes and portable card records on demand from the currently selected vault. It ranks card fronts, card backs, and notes, shows a source badge and excerpt, and opens a card in its deck or its module's companion note near the hit. No search index is persisted: the query result is disposable memory, so edits, imports, removals, and vault switches are reflected by the next query. The vault watcher refreshes an open search after external changes.
+
+**Evidence and reason:** Notes and cards already have bounded, validated portable readers. A second persisted index would require migration and stale-data recovery while the current feature can search the small text records directly.
+
+**Alternatives:** A vault-owned index would copy generated data across devices and could become stale. A device-local SQLite index could speed repeated queries but adds synchronization and invalidation work. Both remain possible if measured vault sizes justify them.
+
+**Cross-platform impact:** The same Rust readers run on Fedora and Windows 11, with vault-relative note identities and independent card IDs. Search needs no network, background service, or new platform dependency. Manual WebKitGTK and WebView2 validation remains necessary.
+
+**Security impact:** Search uses only the selected vault's managed study data, caps note reads at the existing 8 MiB limit, skips inaccessible, malformed, or oversized notes with a count, and reports corrupt card or note records without replacing their contents. Original course modules are never changed by search.
+
+**Consequences:** Repeated queries reread portable records, so large collections can be slower than an index. Unlinked notes appear in results but open the Unlinked Notes recovery view when their module is absent. Search uses case-insensitive substring matching; PDF extraction and fuzzy catalog ranking remain separate tasks.
+
+## D-031 — Directory handles for safe module imports
 
 **Status:** Accepted
 

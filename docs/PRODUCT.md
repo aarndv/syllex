@@ -13,8 +13,9 @@ The next release is for the owner's own Fedora Linux and Windows 11 devices. Sou
 - Select a vault; recursively discover PDF, PPT/PPTX, and Markdown modules; group first-level folders as courses.
 - Copy a new module into the vault without overwriting an existing file. Hide or change an item's Syllex display name without changing its source file.
 - Read PDFs and cached LibreOffice-converted presentations, navigate and search pages, use reversible viewing filters, resume at the last page, and create persistent overlay highlights.
+- Add a plain-text comment to an existing highlight in the full reader; display saved comments read-only in the selected workspace pane.
 - Optionally read multiple PDF or presentation views in one session-only workspace. Add views from the library or workspace, arrange and resize horizontal and vertical tiles, and return to the full single-document reader. Each view has page and continuous-scroll controls. A session-only Compact mode toggle in the main workspace header places zoom (including fit width and fit height) and filter selections under More view options; the expanded mode shows those selectors inline. Ctrl+Plus and Ctrl+Minus adjust zoom in either mode. One Highlight control in the workspace toolbar acts on the selected view. Workspace highlights use the same saved marks as the full reader, without page previews or their tapes. Workspace arrangement and open views are not saved across restarts.
-- Search the catalog and PDF text. Indexed full-text search and search across notes or flashcards are later work.
+- Search course and module names with fuzzy ranking, use a bounded session index for PDF and converted-presentation text, and find companion notes and flashcard fronts/backs in the selected vault. PDF hits open at a visible match in the reader.
 
 The current implementation is still being hardened. Open Original and full Markdown module reading are implemented; native package installation and cross-platform manual validation remain release work.
 
@@ -31,9 +32,8 @@ The current implementation is still being hardened. Open Original and full Markd
 
 ## Later capabilities
 
-- Full-vault ZIP export and guided restore to a user-selected location; manual folder copies are enough for the personal release.
-- Page links inside notes, bookmarks, richer annotations, and multiple card tags.
-- Indexed search across documents, notes, and flashcards; Smart Dark rendering.
+- Additional annotation types and multiple card tags.
+- Smart Dark rendering. Full-vault ZIP export is available; archive restore remains manual extraction and folder selection under D-029.
 - Conflict-aware automatic synchronization and additional platforms, including a possible mobile version, only after separate product and security decisions.
 
 ## Non-goals for the personal release

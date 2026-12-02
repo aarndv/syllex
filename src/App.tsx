@@ -16,8 +16,8 @@ import { SettingsModal, AppSettings, DEFAULT_SETTINGS } from "./components/Setti
 import { SidebarAcademicWidget } from "./components/SidebarAcademicWidget";
 import { SidebarTodoList } from "./components/SidebarTodoList";
 import { SidebarCountersWidget } from "./components/SidebarCountersWidget";
-import { QuickSearchModal, SearchResultItem } from "./components/QuickSearchModal";
-import { SearchPreviewDrawer } from "./components/SearchPreviewDrawer";
+import { QuickSearchModal, type StudyHit } from "./components/QuickSearchModal";
+import { invalidatePdfIndex, reconcilePdfIndex } from "./utils/pdfSearch";
 import { ConfirmDeleteModal, UndoToast } from "./components/ConfirmDeleteModal";
 import { RenameModal } from "./components/RenameModal";
 import { FlashcardsView } from "./components/FlashcardsView";
@@ -59,6 +59,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [activeNode, setActiveNode] = useState<VaultNode | null>(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [unlinkedNotesOpen, setUnlinkedNotesOpen] = useState(false);
+  const [unlinkedSearchTarget, setUnlinkedSearchTarget] = useState<{ id: string; query: string; offset: number } | null>(null);
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState>(EMPTY_WORKSPACE);
   const [workspaceCompactMode, setWorkspaceCompactMode] = useState(true);
   const [loading, setLoading] = useState<boolean>(false);
@@ -67,7 +68,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [isVaultManagerOpen, setIsVaultManagerOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
-  const [selectedSearchItem, setSelectedSearchItem] = useState<SearchResultItem | null>(null);
+  const [searchFolderTarget, setSearchFolderTarget] = useState<{ path: string } | null>(null);
+  const [noteSearchTarget, setNoteSearchTarget] = useState<{ offset: number; query: string } | null>(null);
+  const [cardSearchTarget, setCardSearchTarget] = useState<{ deckId: string; cardId: string } | null>(null);
   const [isSidebarHidden, setIsSidebarHidden] = useState<boolean>(() => {
     return localStorage.getItem(SIDEBAR_HIDDEN_STORAGE_KEY) === "true";
   });
@@ -107,6 +110,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     void listen<string>("vault-watch-error", (event) => { if (!cancelled) setError(event.payload); }).then((dispose) => { if (cancelled) dispose(); else unlistenError = dispose; });
     void listen<{ root: string; paths: string[] }>("vault-files-changed", (event) => {
       if (event.payload.root !== vaultPath) return;
+      invalidatePdfIndex(vaultPath, event.payload.paths);
       const active = activeNodeRef.current?.relative_path.replace(/\\/g, "/");
       if (active && event.payload.paths.some((path) => path.replace(/\\/g, "/") === active)) setChangedFile(active);
       void scanVault(vaultPath, true);
@@ -255,6 +259,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     try {
       const res = await invoke<VaultScanResult>("scan_vault", { path });
       if (requestId === scanRequestRef.current) {
+        reconcilePdfIndex(path, res.root_nodes);
         setScanResult(res);
         setVaultScanFailed(false);
       }
@@ -279,8 +284,12 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       scanRequestRef.current++;
       localStorage.removeItem(VAULT_STORAGE_KEY);
       setVaultPath(null);
+      setNoteSearchTarget(null);
+      setCardSearchTarget(null);
+      setUnlinkedSearchTarget(null);
       setScanResult(null);
       setVaultScanFailed(false);
+      setSearchFolderTarget(null);
       setActiveNode(null);
       setWorkspaceOpen(false);
       setWorkspaceState(EMPTY_WORKSPACE);
@@ -423,21 +432,25 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [initialPdfState, setInitialPdfState] = useState<{
     page?: number;
     query?: string;
+    matchIndex?: number;
   } | null>(null);
 
   function handleSelectFileNode(
     node: VaultNode,
     targetPage?: number,
-    initialSearchQuery?: string
+    initialSearchQuery?: string,
+    matchIndex?: number
   ) {
     const isFile = typeof node.node_type === "object" && "File" in node.node_type;
     if (!isFile) return;
 
     const fileType = (node.node_type as { File: string }).File;
     if (fileType === "Pdf" || fileType === "Ppt" || fileType === "Pptx" || fileType === "Md") {
+      setNoteSearchTarget(null);
       setWorkspaceOpen(false);
+      if (targetPage && activeNode?.relative_path === node.relative_path) setReaderVersion((version) => version + 1);
       setActiveNode(node);
-      setInitialPdfState({ page: targetPage, query: initialSearchQuery });
+      setInitialPdfState({ page: targetPage, query: initialSearchQuery, matchIndex });
     } else {
       setError(`Viewing ${fileType} files is coming in later milestones.`);
     }
@@ -489,10 +502,15 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   async function handleSelectVaultPath(path: string) {
     try {
       const canonicalPath = await invoke<string>("set_selected_vault", { path });
+      invalidatePdfIndex();
       scanRequestRef.current++;
       setVaultPath(canonicalPath);
+      setNoteSearchTarget(null);
+      setCardSearchTarget(null);
+      setUnlinkedSearchTarget(null);
       setScanResult(null);
       setVaultScanFailed(false);
+      setSearchFolderTarget(null);
       setActiveNode(null);
       setWorkspaceOpen(false);
       setWorkspaceState(EMPTY_WORKSPACE);
@@ -520,13 +538,14 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       {isSettingsOpen && (
         <SettingsModal
           settings={settings}
+          vaultPath={vaultPath}
           defaultVaultsRoot={defaultVaultsRoot}
           onUpdateSettings={setSettings}
           onSetDefaultVaultsRoot={handleSetDefaultVaultsRoot}
           onClose={() => setIsSettingsOpen(false)}
         />
       )}
-      {unlinkedNotesOpen && scanResult && <UnlinkedNotes nodes={scanResult.root_nodes} onClose={() => setUnlinkedNotesOpen(false)} />}
+      {unlinkedNotesOpen && scanResult && <UnlinkedNotes nodes={scanResult.root_nodes} initialHit={unlinkedSearchTarget} onClose={() => { setUnlinkedNotesOpen(false); setUnlinkedSearchTarget(null); }} />}
 
       {isVaultManagerOpen && (
         <VaultManagerModal
@@ -539,7 +558,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File === "Md" && (
-        <MarkdownViewer key={`${activeNode.relative_path}:${readerVersion}`} node={activeNode} vaultRoot={vaultPath} onClose={() => setActiveNode(null)} />
+        <MarkdownViewer key={`${activeNode.relative_path}:${readerVersion}`} node={activeNode} vaultRoot={vaultPath} initialNoteSearch={noteSearchTarget} onClose={() => { setActiveNode(null); setNoteSearchTarget(null); }} />
       )}
 
       {activeNode && vaultPath && scanResult && activeNode.node_type !== "Folder" && activeNode.node_type.File !== "Md" && (
@@ -552,7 +571,14 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           allNodes={scanResult.root_nodes}
           initialPage={initialPdfState?.page}
           initialSearchQuery={initialPdfState?.query}
+          initialMatchIndex={initialPdfState?.matchIndex}
+          initialNoteSearch={noteSearchTarget}
           onSelectNode={(n) => handleSelectFileNode(n)}
+          onOpenBookmarkNode={(n, page) => {
+            setNoteSearchTarget(null);
+            setInitialPdfState({ page, query: "" });
+            setActiveNode(n);
+          }}
           onAddFile={handleAddModule}
           onRemoveItem={handleRemoveItem}
           onRenameItem={handleRenameItem}
@@ -560,6 +586,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           onOpenWorkspace={(page) => handleAddToWorkspace(activeNode, undefined, "right", page)}
           onClose={() => {
             setActiveNode(null);
+            setNoteSearchTarget(null);
             setInitialPdfState(null);
           }}
         />
@@ -580,34 +607,54 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       )}
 
       <QuickSearchModal
+        key={vaultPath ?? "no-vault"}
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        rootNodes={scanResult?.root_nodes || []}
+        rootNodes={!loading && scanResult?.root_path === vaultPath ? scanResult.root_nodes : []}
         vaultRoot={vaultPath || ""}
+        vaultStatus={!vaultPath ? "unselected" : loading ? "loading" : scanResult?.root_path === vaultPath ? "ready" : "unavailable"}
         onSelectResult={(item) => {
           setIsSearchOpen(false);
-          if (item.matchType === "content" && item.targetPage) {
-            handleSelectFileNode(item.node, item.targetPage, item.searchQuery);
+          if (item.node.node_type !== "Folder") {
+            handleSelectFileNode(item.node, item.targetPage, item.searchQuery, item.matchIndex);
           } else {
-            setSelectedSearchItem(item);
+            setWorkspaceOpen(false);
+            setActiveNode(null);
+            setActiveViewMode("bookshelf");
+            setSearchFolderTarget({ path: item.node.relative_path });
+          }
+        }}
+        onSelectStudyHit={(hit: StudyHit, query) => {
+          setIsSearchOpen(false);
+          if (hit.source_type === "note" && hit.module) {
+            const find = (nodes: VaultNode[]): VaultNode | undefined => {
+              for (const node of nodes) {
+                if (node.relative_path === hit.module && node.node_type !== "Folder") return node;
+                const child = find(node.children);
+                if (child) return child;
+              }
+              return undefined;
+            };
+            const node = find(scanResult?.root_nodes || []);
+            if (node) {
+              setWorkspaceOpen(false);
+              setActiveViewMode("bookshelf");
+              setNoteSearchTarget({ offset: hit.offset ?? 0, query });
+              setActiveNode(node);
+              setReaderVersion((value) => value + 1);
+            } else {
+              if (hit.note_id) setUnlinkedSearchTarget({ id: hit.note_id, query, offset: hit.offset ?? 0 });
+              setUnlinkedNotesOpen(true);
+            }
+          } else if (hit.deck_id && hit.card_id) {
+            setActiveNode(null);
+            setWorkspaceOpen(false);
+            setCardSearchTarget({ deckId: hit.deck_id, cardId: hit.card_id });
+            setActiveViewMode("flashcards");
           }
         }}
       />
 
-      <SearchPreviewDrawer
-        item={selectedSearchItem}
-        onClose={() => setSelectedSearchItem(null)}
-        onOpenItem={(item) => {
-          setSelectedSearchItem(null);
-          if (item.node.node_type !== "Folder") {
-            handleSelectFileNode(item.node, item.targetPage, item.searchQuery);
-          }
-        }}
-        onLocateOnBookshelf={() => {
-          setSelectedSearchItem(null);
-          setActiveViewMode("bookshelf");
-        }}
-      />
 
       <ConfirmDeleteModal
         isOpen={!!pendingDelete}
@@ -864,7 +911,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                 </div>
               </div>
 
-              {activeViewMode === "flashcards" && vaultPath && <FlashcardsView vaultRoot={vaultPath} nodes={scanResult.root_nodes} />}
+              {activeViewMode === "flashcards" && vaultPath && <FlashcardsView vaultRoot={vaultPath} nodes={scanResult.root_nodes} searchTarget={cardSearchTarget} />}
 
               {activeViewMode !== "flashcards" && scanResult.hidden_items.length > 0 && (
                 <div className="hidden-items-panel">
@@ -898,6 +945,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               ) : activeViewMode === "bookshelf" ? (
                 <BookshelfView
                   nodes={scanResult.root_nodes}
+                  revealFolder={searchFolderTarget}
                   vaultRoot={vaultPath || ""}
                   onSelectFile={handleSelectFileNode}
                   onAddToWorkspace={handleAddToWorkspace}

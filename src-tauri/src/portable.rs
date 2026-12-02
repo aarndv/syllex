@@ -31,14 +31,27 @@ pub enum RecordKind {
     Cards,
     Study,
     Notes,
+    Bookmarks,
 }
 
 impl RecordKind {
+    fn version(self) -> u32 {
+        match self {
+            Self::Study => 2,
+            Self::Cards | Self::Notes | Self::Bookmarks => VERSION,
+        }
+    }
+
+    fn accepts_version(self, version: u32) -> bool {
+        version == self.version() || matches!(self, Self::Study) && version == 1
+    }
+
     fn name(self) -> &'static str {
         match self {
             Self::Cards => "cards.json",
             Self::Study => "study.json",
             Self::Notes => "notes.json",
+            Self::Bookmarks => "bookmarks.json",
         }
     }
 }
@@ -204,7 +217,7 @@ pub fn read_record(root: &Path, kind: RecordKind) -> Result<Option<(Value, Strin
     };
     let record: Record = serde_json::from_slice(&bytes)
         .map_err(|_| "Portable record is invalid; original data was preserved".to_string())?;
-    if record.version != VERSION {
+    if !kind.accepts_version(record.version) {
         return Err(
             "Portable record uses an unsupported version; original data was preserved".into(),
         );
@@ -226,7 +239,7 @@ pub fn write_record(
         return Err("Portable data changed outside Syllex; reload before saving".into());
     }
     let bytes = serde_json::to_vec_pretty(&Record {
-        version: VERSION,
+        version: kind.version(),
         data: data.clone(),
     })
     .map_err(|e| format!("Could not encode portable data: {e}"))?;

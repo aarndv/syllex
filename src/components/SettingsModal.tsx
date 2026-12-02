@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { invalidatePdfIndex } from "../utils/pdfSearch";
 import { reportError } from "../utils/errorNotifications";
 import { open } from "@tauri-apps/plugin-dialog";
+import { save } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
 import { FolderIcon, CloseIcon, CheckIcon } from "./Icons";
 import "./SettingsModal.css";
 
@@ -47,6 +50,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 interface SettingsModalProps {
   settings: AppSettings;
+  vaultPath: string | null;
   defaultVaultsRoot: string | null;
   onUpdateSettings: (newSettings: AppSettings) => void;
   onSetDefaultVaultsRoot: (path: string) => void;
@@ -80,6 +84,8 @@ export const READING_FILTER_OPTIONS = [
 const ACADEMIC_STORAGE_KEY = "syllex_academic_tracker_data";
 type SettingsCategory = "appearance" | "greetings" | "reading" | "academic" | "storage";
 interface CacheSummary { bytes: number; files: number; failed: number }
+interface ExportProgress { filesDone: number; filesTotal: number; bytesDone: number; bytesTotal: number; currentPath: string }
+interface ExportSummary { files: number; bytes: number; courseFiles: number; managedFiles: number; managedDirectory: string | null }
 
 interface AcademicData {
   midtermDate: string;
@@ -117,6 +123,7 @@ function loadAcademicData(): AcademicData {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
+  vaultPath,
   defaultVaultsRoot,
   onUpdateSettings,
   onSetDefaultVaultsRoot,
@@ -132,6 +139,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [cache, setCache] = useState<CacheSummary | null>(null);
   const [cacheBusy, setCacheBusy] = useState(false);
   const [cacheMessage, setCacheMessage] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
+  const [exportMessage, setExportMessage] = useState("");
+
+  async function startExport() {
+    if (!vaultPath || exportBusy) return;
+    try {
+      const destination = await save({ title: "Export full vault ZIP", defaultPath: "syllex-vault.zip", filters: [{ name: "ZIP archive", extensions: ["zip"] }] });
+      if (!destination) return;
+      setExportBusy(true);
+      setExportProgress(null);
+      setExportMessage("Preparing vault export…");
+      const unlisten = await listen<ExportProgress>("vault-export-progress", (event) => setExportProgress(event.payload));
+      try {
+        const result = await invoke<ExportSummary>("export_vault_zip", { destination });
+        setExportMessage(`Exported ${result.courseFiles} course files and ${result.managedFiles} Syllex data files (${(result.bytes / 1048576).toFixed(1)} MiB). ${result.courseFiles === 0 ? "The course hierarchy was empty. " : ""}${result.managedDirectory ? `Managed directory: ${result.managedDirectory}.` : "No managed directory was present."}`);
+      } catch (error) {
+        setExportMessage(`Export did not complete: ${error}`);
+      } finally {
+        unlisten();
+        setExportBusy(false);
+      }
+    } catch (error) { setExportBusy(false); setExportMessage(`Could not start export: ${error}`); }
+  }
+
+  async function cancelExport() {
+    try { await invoke("cancel_vault_export"); setExportMessage("Cancelling export…"); }
+    catch (error) { setExportMessage(`Could not cancel export: ${error}`); }
+  }
 
   useEffect(() => {
     if (activeCategory !== "storage") return;
@@ -147,6 +183,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setCacheMessage("Clearing preview cache…");
     try {
       const result = await invoke<CacheSummary>("clear_preview_cache");
+      invalidatePdfIndex();
       const remaining = await invoke<CacheSummary>("preview_cache_summary");
       setCache(remaining);
       setCacheMessage(result.failed ? `Could not clear ${result.failed} cache entries. ${remaining.files} previews remain.`
@@ -208,14 +245,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={exportBusy ? undefined : onClose}>
       <div className="settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
         <header className="settings-modal-header">
           <div>
             <h2 id="settings-title">Application Settings</h2>
             <p>Make Syllex feel right for your study space.</p>
           </div>
-          <button type="button" onClick={onClose} className="modal-close-btn" title="Close settings" aria-label="Close settings">
+          <button type="button" onClick={onClose} disabled={exportBusy} className="modal-close-btn" title="Close settings" aria-label="Close settings">
             <CloseIcon size={16} />
           </button>
         </header>
@@ -545,7 +582,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </>}
 
           {activeCategory === "storage" && <>
-            <div className="settings-page-heading"><h3>Storage</h3><p>Choose where new vaults are stored by default.</p></div>
+            <div className="settings-page-heading"><h3>Storage</h3><p>Manage vault storage and backups.</p></div>
+          <section className="settings-section">
+            <div className="section-title-row"><h4 className="setting-label">Full vault ZIP</h4>
+              {exportBusy ? <button type="button" className="settings-choose-btn" onClick={cancelExport}>Cancel export</button>
+                : <button type="button" className="settings-choose-btn" disabled={!vaultPath} onClick={startExport}>Export vault…</button>}
+            </div>
+            <p className="settings-field-help">Save course files and portable Syllex study data outside the vault. Choose a new filename; existing ZIPs are preserved.</p>
+            {!vaultPath && <p className="settings-field-help">Select a vault to enable export.</p>}
+            {exportProgress && <progress value={exportProgress.bytesDone || exportProgress.filesDone} max={exportProgress.bytesTotal || exportProgress.filesTotal || 1} aria-label="Vault export progress" />}
+            {exportProgress && <p className="settings-field-help">{exportProgress.filesDone} of {exportProgress.filesTotal} files · {(exportProgress.bytesDone / 1048576).toFixed(1)} of {(exportProgress.bytesTotal / 1048576).toFixed(1)} MiB · {exportProgress.currentPath}</p>}
+            {exportMessage && <p className="settings-field-help" role="status">{exportMessage}</p>}
+          </section>
           {/* Default Storage Directory Section */}
           <section className="settings-section">
             <div className="section-title-row">
@@ -575,9 +623,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <footer className="settings-modal-footer">
           <span className="settings-change-status" aria-live="polite">{hasChanges ? "Unsaved changes" : "All changes saved"}</span>
           <div className="settings-footer-actions">
-            <button type="button" className="settings-cancel-btn" onClick={onClose}>Cancel</button>
+            <button type="button" className="settings-cancel-btn" onClick={onClose} disabled={exportBusy}>Cancel</button>
             <button type="button" className="settings-apply-btn" onClick={applyChanges} disabled={!hasChanges}>Apply changes</button>
-            <button type="button" className="settings-okay-btn" onClick={handleOkay}>OK</button>
+            <button type="button" className="settings-okay-btn" onClick={handleOkay} disabled={exportBusy}>OK</button>
           </div>
         </footer>
       </div>

@@ -74,13 +74,16 @@ Complete the `preM6 issues` safety work before implementation. The current SQLit
 
 ## M9 — Later vault archive and reading enhancements
 
-- [ ] Export a full-vault ZIP to a user-selected external location without changing course files; define guided restore and collision handling separately.
-- [ ] Add page bookmarks, note page links, and richer annotations after their requirements are settled.
+- [x] Export a full-vault ZIP to a user-selected external location without changing course files; define guided restore and collision handling separately.
+- [x] Add portable page bookmarks with recovery for missing or changed modules (issue #25).
+- [x] Add plain-text comments to existing highlights in the full reader, with read-only display in the selected workspace pane (issue #57).
+- [x] Add companion-note page links after their requirements are settled.
 
 ## M10 — Later search improvements
 
-- [ ] Index PDF text locally and navigate to precise visible hits.
-- [ ] Add fuzzy catalog search and search across Markdown notes and flashcards.
+- [x] Index PDF and converted-presentation text in a bounded local session cache and navigate to visible hits (issue #28).
+- [x] Add fuzzy Quick Search for course and module titles (issue #27).
+- [x] Search companion Markdown notes and portable flashcard fronts/backs in the selected vault (issue #29).
 
 ## M11 — Additional platforms (future)
 

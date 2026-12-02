@@ -480,11 +480,13 @@ mod tests {
             relative_path: "CS101".into(),
             node_type: VaultNodeType::Folder,
             size_bytes: None,
+            modified_ms: None,
             children: vec![VaultNode {
                 name: "lecture.pdf".into(),
                 relative_path: "CS101/lecture.pdf".into(),
                 node_type: VaultNodeType::File(crate::vault::ModuleFileType::Pdf),
                 size_bytes: Some(5),
+                modified_ms: None,
                 children: vec![],
             }],
         }];
