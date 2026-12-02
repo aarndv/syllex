@@ -84,10 +84,11 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     let dispose: (() => void) | undefined;
+    let cancelled = false;
     void listen<{ root: string }>("vault-files-changed", (event) => {
       if (event.payload.root === vaultRoot) setStudyVersion((version) => version + 1);
-    }).then((unlisten) => { dispose = unlisten; });
-    return () => { dispose?.(); };
+    }).then((unlisten) => { if (cancelled) unlisten(); else dispose = unlisten; }).catch(() => {});
+    return () => { cancelled = true; dispose?.(); };
   }, [isOpen, vaultRoot]);
 
   useEffect(() => {
@@ -320,7 +321,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
         {/* Results List */}
         <div className="quick-search-results-list">
           {(studyResults?.notes_error || studyResults?.cards_error || studyResults?.skipped_notes) && (scope === "all" || scope === "study") &&
-            <p role="status" className="search-empty-hint">{studyResults.notes_error || studyResults.cards_error || `${studyResults.skipped_notes} unavailable note(s) skipped.`}</p>}
+            <p role="alert" className="search-empty-hint">{studyResults.notes_error || studyResults.cards_error || `${studyResults.skipped_notes} unavailable note(s) skipped.`}</p>}
           {totalResults === 0 ? (
             <div className="search-empty-state" role="status">
               {vaultStatus === "unselected" ? (

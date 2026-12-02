@@ -6,7 +6,10 @@ import { rankCatalogItems } from "../src/utils/catalogSearch";
 import type { VaultNode } from "../src/types/vault";
 
 const searchVaultPdfs = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+const searchStudyData = vi.hoisted(() => vi.fn().mockResolvedValue({ hits: [], skipped_notes: 0, cards_error: null, notes_error: null }));
 vi.mock("../src/utils/pdfSearch", () => ({ searchVaultPdfs }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: searchStudyData }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn().mockResolvedValue(() => {}) }));
 
 const file = (name: string, path = name): VaultNode => ({ name, relative_path: path, node_type: { File: "Pdf" }, children: [] });
 const course: VaultNode = {
@@ -33,7 +36,7 @@ test("exact titles lead prefix, path, and misspelled title matches", () => {
 test("results are buttons and keyboard and pointer activate the same module", async () => {
   const user = userEvent.setup();
   const onSelectResult = vi.fn();
-  render(<QuickSearchModal isOpen onClose={vi.fn()} rootNodes={[course]} vaultRoot="/vault" vaultStatus="ready" onSelectResult={onSelectResult} />);
+  render(<QuickSearchModal isOpen onClose={vi.fn()} rootNodes={[course]} vaultRoot="/vault" vaultStatus="ready" onSelectResult={onSelectResult} onSelectStudyHit={vi.fn()} />);
   const input = screen.getByRole("textbox", { name: "Search your vault" });
   await user.type(input, "lecture");
   const result = screen.getByRole("button", { name: /Lecture One.pdf/ });
@@ -51,7 +54,7 @@ test("results are buttons and keyboard and pointer activate the same module", as
 test("query change, focus, and arrow navigation follow the current result order", async () => {
   const user = userEvent.setup();
   const onSelectResult = vi.fn();
-  render(<QuickSearchModal isOpen onClose={vi.fn()} rootNodes={[course, file("Lecturer.pdf")]} vaultRoot="/vault" vaultStatus="ready" onSelectResult={onSelectResult} />);
+  render(<QuickSearchModal isOpen onClose={vi.fn()} rootNodes={[course, file("Lecturer.pdf")]} vaultRoot="/vault" vaultStatus="ready" onSelectResult={onSelectResult} onSelectStudyHit={vi.fn()} />);
   const input = screen.getByRole("textbox", { name: "Search your vault" });
   await user.type(input, "lect");
   input.focus();
@@ -62,7 +65,7 @@ test("query change, focus, and arrow navigation follow the current result order"
 test("replacement vault results remove old modules from the dialog", async () => {
   const user = userEvent.setup();
   const onSelectResult = vi.fn();
-  const props = { isOpen: true, onClose: vi.fn(), vaultRoot: "/vault", vaultStatus: "ready" as const, onSelectResult };
+  const props = { isOpen: true, onClose: vi.fn(), vaultRoot: "/vault", vaultStatus: "ready" as const, onSelectResult, onSelectStudyHit: vi.fn() };
   const view = render(<QuickSearchModal {...props} rootNodes={[course]} />);
   await user.type(screen.getByRole("textbox", { name: "Search your vault" }), "lecture");
   expect(screen.getByRole("button", { name: /Lecture One.pdf/ })).toBeTruthy();
@@ -71,9 +74,26 @@ test("replacement vault results remove old modules from the dialog", async () =>
   await waitFor(() => expect(screen.getByRole("status").textContent).toContain("No matching results"));
 });
 
+test("keyboard navigation opens a study result after async search", async () => {
+  const user = userEvent.setup();
+  const onSelectStudyHit = vi.fn();
+  const hit = { source_type: "card_front", title: "Biology", snippet: "Mitosis begins", score: 90,
+    module: null, note_id: null, offset: null, deck_id: "deck", card_id: "card" };
+  searchStudyData.mockResolvedValue({ hits: [hit], skipped_notes: 0, cards_error: null, notes_error: null });
+  render(<QuickSearchModal isOpen onClose={vi.fn()} rootNodes={[]} vaultRoot="/vault" vaultStatus="ready"
+    onSelectResult={vi.fn()} onSelectStudyHit={onSelectStudyHit} />);
+  const input = screen.getByRole("textbox", { name: "Search your vault" });
+  await user.type(input, "mitosis");
+  const result = await screen.findByRole("button", { name: /Biology/ });
+  input.focus();
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(document.activeElement).toBe(result);
+  expect(onSelectStudyHit).toHaveBeenCalledWith(hit, "mitosis");
+});
+
 test("empty, inaccessible, and unselected vaults have distinct states and do no PDF work", async () => {
   const onSelectResult = vi.fn();
-  const props = { isOpen: true, onClose: vi.fn(), rootNodes: [], vaultRoot: "/vault", onSelectResult };
+  const props = { isOpen: true, onClose: vi.fn(), rootNodes: [], vaultRoot: "/vault", onSelectResult, onSelectStudyHit: vi.fn() };
   const view = render(<QuickSearchModal {...props} vaultStatus="ready" />);
   expect(screen.getByRole("status").textContent).toContain("no visible courses or modules");
   view.rerender(<QuickSearchModal {...props} vaultStatus="unavailable" />);
