@@ -351,6 +351,7 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 **Security impact:** Rust validates bounded plain text and existing module identity and fingerprint before writes. React renders comments as text, never Markdown or HTML. Atomic revision-checked writes and backups preserve data when a vault file changes externally; originals remain read-only.
 
 **Consequences:** Comment edits require a full-reader selection and compare against the comment last shown to the editor, so concurrent edits produce a reload error. Missing or changed modules retain their records for recovery, with no automatic reattachment.
+
 ## D-027 — Companion-note page links
 
 **Status:** Accepted
@@ -366,6 +367,7 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 **Security impact:** Only the exact custom destination is actionable in the companion editor. Rust validates the selected vault and associated module before reading its fingerprint; PDF.js supplies the actual loaded page count. No link operation changes an original module or converted preview.
 
 **Consequences:** Version-1 note-index entries gain an optional fingerprint field, without a migration or a new file. Existing unbound links require explicit binding, and source replacements require explicit rebinding before navigation resumes.
+
 ## D-028 — Full-vault ZIP export
 
 **Status:** Accepted for issue #18
@@ -427,6 +429,4 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 **Security impact:** Staging and destination resolution stay beneath the opened vault handle, so replacing or moving a course path cannot redirect the write outside that vault. Final-name creation fails if any file or link already occupies it. Failed imports remove the temporary file. No original or external source file is rewritten, and no network access is added.
 
 **Consequences:** Add `cap-std` for scoped directory operations and `getrandom` for unpredictable staging names. The same approach may be reused for later portable study-file writes after those workflows are separately designed.
-
-
 
