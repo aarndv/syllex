@@ -31,14 +31,13 @@ pub enum RecordKind {
     Cards,
     Study,
     Notes,
-    Bookmarks,
 }
 
 impl RecordKind {
     fn version(self) -> u32 {
         match self {
             Self::Study => 2,
-            Self::Cards | Self::Notes | Self::Bookmarks => VERSION,
+            Self::Cards | Self::Notes => VERSION,
         }
     }
 
@@ -51,7 +50,6 @@ impl RecordKind {
             Self::Cards => "cards.json",
             Self::Study => "study.json",
             Self::Notes => "notes.json",
-            Self::Bookmarks => "bookmarks.json",
         }
     }
 }

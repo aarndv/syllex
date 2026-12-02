@@ -4,6 +4,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { Markdown } from "@tiptap/markdown";
 import { pageLinkHref, pageLinkNumber, safeCompanionLink, safeMarkdownLink } from "../utils/markdownSafety";
 import { companionEditorExtensions, safeEditorDocument } from "../utils/companionMarkdown";
+import { CloseIcon, PencilIcon } from "./Icons";
 import "./CompanionNote.css";
 
 interface Note { id: string; module: string; content: string; revision: string }
@@ -41,18 +42,29 @@ function FormattedEditor({ content, onChange, currentPage, onBind, onFollow }: {
       else activeEditor.chain().focus().insertContent({ type: "text", text: `Page ${currentPage}`, marks: [{ type: "link", attrs: { href } }] }).run();
     } catch { /* The parent shows the binding error. */ }
   }
+  function focusBlankArea(event: React.MouseEvent<HTMLDivElement>) {
+    const editorElement = event.currentTarget.querySelector<HTMLElement>(".tiptap");
+    const lastBlock = editorElement?.lastElementChild;
+    if (!editorElement || !lastBlock || event.clientY <= lastBlock.getBoundingClientRect().bottom) return;
+    event.preventDefault();
+    if (lastBlock.tagName !== "P" || lastBlock.textContent?.trim()) {
+      activeEditor.chain().focus("end").insertContentAt(activeEditor.state.doc.content.size, { type: "paragraph" }).run();
+    } else {
+      activeEditor.chain().focus("end").run();
+    }
+  }
   return <div className="companion-formatted">
     <div className="companion-format-toolbar" aria-label="Note formatting">
       <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
       <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
-      <button type="button" onClick={() => editor.chain().focus().toggleBold().run()}>Bold</button>
-      <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()}>Italic</button>
+      <button type="button" aria-label="Bold" title="Bold" aria-pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><strong>B</strong></button>
+      <button type="button" aria-label="Italic" title="Italic" aria-pressed={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><em>I</em></button>
       <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()}>Bullets</button>
       <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()}>Numbers</button>
-      <button type="button" onClick={addLink}>Link</button>
+      <button type="button" aria-label="Insert link" title="Insert link" onClick={addLink}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" /><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" /></svg></button>
       {currentPage !== undefined && <button type="button" onClick={() => { void addPageLink(); }} aria-label={`Link current page ${currentPage}`} title={`Insert a link to page ${currentPage}`}>Link current page</button>}
     </div>
-    <div className="companion-editor-scroll" onClickCapture={(event) => {
+    <div className="companion-editor-scroll" onMouseDown={focusBlankArea} onClickCapture={(event) => {
       const anchor = (event.target as HTMLElement).closest("a");
       if (!anchor) return;
       const href = anchor.getAttribute("href") || undefined;
@@ -68,10 +80,11 @@ function FormattedEditor({ content, onChange, currentPage, onBind, onFollow }: {
   </div>;
 }
 
-export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, onReloadSource, initialSearch }: {
+export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, onReloadSource, initialSearch, onClose }: {
   module: string; vaultRoot: string; currentPage?: number;
   onNavigatePage?: (page: number) => string | null; onReloadSource?: () => void;
   initialSearch?: { offset: number; query: string } | null;
+  onClose: () => void;
 }) {
   const [note, setNote] = useState<Note | null>(null);
   const [draft, setDraft] = useState("");
@@ -229,7 +242,8 @@ export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, 
     <header className="companion-note-header">
       <strong>Notes</strong>
       <span role="status" aria-live="polite">{status === "saved" ? "Saved" : status === "editing" ? "Unsaved changes" : status === "saving" ? "Saving…" : "Save failed"}</span>
-      <button type="button" aria-pressed={raw} disabled={!note} onClick={() => setRaw((value) => !value)}>{raw ? "Formatted" : "Raw Markdown"}</button>
+      <button type="button" className="companion-mode-button" aria-pressed={raw} disabled={!note} onClick={() => setRaw((value) => !value)} title={raw ? "Switch to formatted editing" : "Edit raw Markdown"}><PencilIcon size={15} />{raw ? "Formatted" : "Raw"}</button>
+      <button type="button" className="companion-close-button" aria-label="Close notes" title="Close notes" onClick={onClose}><CloseIcon size={16} /></button>
     </header>
     {linkMessage && <div className="companion-note-error" role="alert"><p>{linkMessage}</p>{canRebind && <button type="button" onClick={() => { void bindLinks(true).catch(() => {}); }}>Rebind page links to current module</button>}</div>}
     {!note && !error && <p className="companion-note-state">Opening note…</p>}

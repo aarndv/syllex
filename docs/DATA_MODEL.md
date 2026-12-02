@@ -10,7 +10,6 @@ This document distinguishes the current implementation from the approved persona
 | Selected vault path and last-read page | Platform app-data SQLite (`metadata.sqlite3`) | Platform app data, per device |
 | Display and viewer preferences | Webview local storage | Per-device storage; migration to app-data SQLite remains separate work |
 | Highlights | Platform app-data SQLite (`highlights.sqlite3`) | Versioned portable files in the managed vault-root directory |
-| Page bookmarks | Versioned `records/bookmarks.json` in the managed vault-root directory | Portable vault data; source module SHA-256 prevents reassignment |
 | Hidden items and display-name overrides | Platform app-data SQLite (`metadata.sqlite3`) | Versioned portable files in the managed vault-root directory |
 | Bookshelf folder order | Versioned `.syllex/folder-order.json` (or a marked `.syllex-N` directory if the name is occupied) | Portable vault data |
 | Flashcard decks and cards | Versioned `records/cards.json` in the managed vault-root directory | Versioned portable files in the managed vault-root directory |

@@ -574,11 +574,6 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           initialMatchIndex={initialPdfState?.matchIndex}
           initialNoteSearch={noteSearchTarget}
           onSelectNode={(n) => handleSelectFileNode(n)}
-          onOpenBookmarkNode={(n, page) => {
-            setNoteSearchTarget(null);
-            setInitialPdfState({ page, query: "" });
-            setActiveNode(n);
-          }}
           onAddFile={handleAddModule}
           onRemoveItem={handleRemoveItem}
           onRenameItem={handleRenameItem}

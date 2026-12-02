@@ -17,7 +17,7 @@ export function MarkdownViewer({ node, vaultRoot, initialNoteSearch, onClose }: 
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [notesOpen, setNotesOpen] = useState(!!initialNoteSearch);
-  const [noteLayout, setNoteLayout] = useState<"both" | "document" | "note">(initialNoteSearch ? "note" : "both");
+  const [noteLayout, setNoteLayout] = useState<"both" | "note">(initialNoteSearch ? "note" : "both");
 
   useEffect(() => {
     let active = true;
@@ -41,9 +41,8 @@ export function MarkdownViewer({ node, vaultRoot, initialNoteSearch, onClose }: 
       <button type="button" className="toolbar-btn" onClick={() => { setNotesOpen(true); setNoteLayout("both"); }}>Notes</button>
     </header>
     {notesOpen && <nav className="companion-layout-controls" aria-label="Reader layout">
-      {(["both", "document", "note"] as const).map((layout) => <button key={layout} type="button" aria-pressed={noteLayout === layout}
-        onClick={() => setNoteLayout(layout)}>{layout === "both" ? "Document + Note" : layout === "document" ? "Document only" : "Note only"}</button>)}
-      <button type="button" onClick={() => { setNotesOpen(false); setNoteLayout("both"); }}>Close notes</button>
+      {(["both", "note"] as const).map((layout) => <button key={layout} type="button" aria-pressed={noteLayout === layout}
+        onClick={() => setNoteLayout(layout)}>{layout === "both" ? "Document + Note" : "Note only"}</button>)}
     </nav>}
     <div className="companion-reader-content">
     <main className="markdown-reader-scroll" aria-label="Markdown module reader">
@@ -62,7 +61,8 @@ export function MarkdownViewer({ node, vaultRoot, initialNoteSearch, onClose }: 
         </div>
       )}
     </main>
-    {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} initialSearch={initialNoteSearch} />}
+    {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} initialSearch={initialNoteSearch}
+      onClose={() => { setNotesOpen(false); setNoteLayout("both"); }} />}
     </div>
   </div>;
 }

@@ -322,19 +322,19 @@ D-020 changes the future storage owner of hidden flags and display names. This e
 
 ## D-025 — Portable page bookmarks
 
-**Status:** Accepted
+**Status:** Deferred; the implementation was removed from main
 
-**Decision:** Store PDF and presentation page bookmarks in a separate versioned `records/bookmarks.json` file in the Syllex-managed vault directory. A copied vault carries them between devices. Each module reference is a validated vault-relative POSIX path with a SHA-256 fingerprint; missing or changed modules retain their bookmarks for recovery and cannot be opened or edited as if they were the original file. Source modules are never written.
+**Decision:** Keep page bookmarks in issue #25 as a future feature. The current app has no bookmark UI, commands, or writes. Earlier development builds could create `records/bookmarks.json`; leave those files untouched for possible future recovery.
 
-**Reason:** The owner chose vault-owned bookmarks for issue #25. The existing portable record writer provides atomic replacement, revision checks, and a previous-version backup without changing or overwriting `study.json`, which already contains highlights and library choices.
+**Reason:** Issue #25 explicitly placed bookmarks beyond the personal release. Merging its implementation into main advanced the feature before the owner wanted it. Removing the implementation restores the agreed release scope.
 
-**Alternatives:** Device-local SQLite would lose bookmarks on a manual vault copy. Adding them to `study.json` would couple this feature to the migrated highlight/library snapshot and make older readers reject the new field. Writing PDF annotations would modify source modules.
+**Alternatives:** Leave the controls active or only hide them. Either would retain a feature that is not ready for this release.
 
-**Cross-platform impact:** `/`-separated relative identities, exact-case lookup, and case-collision rejection protect Fedora vaults copied to Windows 11. Rust validates each referenced file and uses the same portable writer on both systems. Windows runtime validation remains necessary.
+**Cross-platform impact:** Fedora and Windows 11 builds no longer offer bookmark operations. Existing copied vault records are preserved without interpretation.
 
-**Security impact:** Copied JSON and module paths are untrusted. Rust validates record shape, names, IDs, page numbers, paths, symbolic-link and Windows reparse components, and source fingerprints before opening or changing bookmarks. Writes stay under the identified managed directory, with no network access or source-module writes.
+**Security impact:** No bookmark record is opened or written. Original course modules remain read-only.
 
-**Consequences:** Old vaults require no migration: an absent bookmark record means an empty list. Unknown record versions fail without replacement. Recovery is explicit; a changed file at the same path is never silently treated as the bookmarked document.
+**Consequences:** Revisit storage ownership, recovery, and cross-platform behavior when issue #25 is scheduled for implementation. The inactive record is not deleted or migrated by this change.
 
 ## D-026 — Plain-text comments on existing highlights
 
