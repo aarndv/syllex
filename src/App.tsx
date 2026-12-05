@@ -40,6 +40,7 @@ import {
   SearchIcon,
   SidebarToggleIcon,
   ClockIcon,
+  ArrowRightIcon,
 } from "./components/Icons";
 import "./App.css";
 
@@ -828,12 +829,14 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                 <nav className="sidebar-view-navigation" aria-label="Study views">
                   <button type="button" className={`sidebar-view-button ${workspaceOpen ? "active" : ""}`}
                     onClick={() => setWorkspaceOpen(true)}>
-                    Workspace{workspaceState.layout ? ` (${Object.keys(workspaceState.panes).length})` : ""}
+                    <span>Workspace{workspaceState.layout ? ` (${Object.keys(workspaceState.panes).length})` : ""}</span>
+                    <ArrowRightIcon size={14} />
                   </button>
                   <button type="button" className={`sidebar-view-button ${activeViewMode === "flashcards" ? "active" : ""}`}
                     aria-current={activeViewMode === "flashcards" ? "page" : undefined}
                     onClick={() => { setActiveNode(null); setActiveViewMode("flashcards"); }}>
-                    Flashcards
+                    <span>Flashcards</span>
+                    <ArrowRightIcon size={14} />
                   </button>
                 </nav>
               )}
