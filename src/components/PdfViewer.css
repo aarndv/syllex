@@ -115,10 +115,17 @@ html[data-theme="light"] .pdf-drawer.is-resizing .pdf-drawer-resizer::after {
 }
 
 .drawer-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  box-sizing: border-box;
   background-color: #2a4c38;
   color: #fbf9f4;
   border: 1px solid #3d684e;
-  padding: 0.3rem 0.6rem;
+  padding: 0;
   border-radius: 4px;
   font-size: 0.85rem;
   cursor: pointer;
@@ -614,6 +621,18 @@ html[data-theme="light"] .pdf-highlight-palette {
 .pdf-viewer-toolbar .toolbar-btn {
   height: 28px;
   padding-inline: 0.65rem;
+  line-height: 1;
+}
+
+.pdf-viewer-toolbar .toolbar-icon-action {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+}
+
+.drawer-toggle-btn .inline-icon,
+.pdf-viewer-toolbar .toolbar-btn .inline-icon {
+  display: block;
 }
 
 .toolbar-btn:hover:not(:disabled) {

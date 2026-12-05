@@ -17,6 +17,8 @@ import {
   ChevronDownIcon,
   FitWidthIcon,
   SettingsIcon,
+  DuplicateIcon,
+  PencilIcon,
 } from "./Icons";
 import {
   extractLoadedPdfDocText,
@@ -924,14 +926,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                 <FolderIcon size={14} /> <span>Files</span>
               </button>
             )}
-            <button onClick={onClose} className="toolbar-btn back-btn" title="Back to library (Esc)">
-              <CloseIcon size={14} /> <span>Back</span>
+            <button onClick={onClose} className="toolbar-btn toolbar-icon-action back-btn" title="Back to library (Esc)" aria-label="Back to library">
+              <ChevronLeftIcon size={16} />
             </button>
-            <button type="button" onClick={() => onOpenWorkspace(currentPage)} className="toolbar-btn" title="Read this module alongside others">
-              Workspace
+            <button type="button" onClick={() => onOpenWorkspace(currentPage)} className="toolbar-btn toolbar-icon-action" title="Add to Workspace" aria-label="Add to Workspace">
+              <DuplicateIcon size={16} />
             </button>
-            <OpenOriginalButton relativePath={node.relative_path} />
-            <button type="button" className="toolbar-btn" onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}>Notes</button>
+            <OpenOriginalButton relativePath={node.relative_path} className="toolbar-btn toolbar-icon-action" iconOnly />
+            <button type="button" className="toolbar-btn toolbar-icon-action" title="Open Notes" aria-label="Open Notes"
+              onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}><PencilIcon size={16} /></button>
             <span className="doc-title" title={node.name}>{node.name}</span>
             {settings.showReadingFilterIndicator && (
               <button

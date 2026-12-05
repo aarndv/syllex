@@ -1,8 +1,9 @@
 import { useErrorState } from "../utils/errorNotifications";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { ExternalLinkIcon } from "./Icons";
 
-export function OpenOriginalButton({ relativePath, className = "toolbar-btn" }: { relativePath: string; className?: string }) {
+export function OpenOriginalButton({ relativePath, className = "toolbar-btn", iconOnly = false }: { relativePath: string; className?: string; iconOnly?: boolean }) {
   const [, setError] = useErrorState();
   const [opening, setOpening] = useState(false);
   useEffect(() => { setError(null); setOpening(false); }, [relativePath]);
@@ -20,8 +21,9 @@ export function OpenOriginalButton({ relativePath, className = "toolbar-btn" }: 
   }
 
   return <span className="open-original-action">
-    <button type="button" className={className} onClick={() => { void open(); }} disabled={opening}>
-      Open Original
+    <button type="button" className={className} onClick={() => { void open(); }} disabled={opening}
+      aria-label={iconOnly ? "Open Original" : undefined} title={iconOnly ? "Open Original in system application" : undefined}>
+      {iconOnly ? <ExternalLinkIcon size={16} /> : "Open Original"}
     </button>
   </span>;
 }

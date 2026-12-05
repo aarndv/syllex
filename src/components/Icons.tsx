@@ -27,6 +27,13 @@ export const ExpandIcon: React.FC<IconProps> = ({ className = "", size = 16, col
   </svg>
 );
 
+export const ExternalLinkIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`inline-icon ${className}`} aria-hidden="true">
+    <path d="M13 4h7v7M20 4l-9 9" />
+    <path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5" />
+  </svg>
+);
+
 export const PageModeIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" className={`inline-icon ${className}`} aria-hidden="true">
     <rect x="5" y="3" width="14" height="18" rx="1" />
