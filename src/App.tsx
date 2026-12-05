@@ -826,7 +826,8 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               <SidebarTodoList />
               {scanResult && (
                 <nav className="sidebar-view-navigation" aria-label="Study views">
-                  <button type="button" className="sidebar-view-button" onClick={() => setWorkspaceOpen(true)}>
+                  <button type="button" className={`sidebar-view-button ${workspaceOpen ? "active" : ""}`}
+                    onClick={() => setWorkspaceOpen(true)}>
                     Workspace{workspaceState.layout ? ` (${Object.keys(workspaceState.panes).length})` : ""}
                   </button>
                   <button type="button" className={`sidebar-view-button ${activeViewMode === "flashcards" ? "active" : ""}`}

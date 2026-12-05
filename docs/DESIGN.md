@@ -35,7 +35,7 @@ Use the Warm Academic Library palette as the foundation, with the settings inter
 - **Theme consistency matters:** Define corresponding surface, field, border, text, muted-text, accent, and selected-state colors for both light and dark themes. Reuse these roles across components instead of introducing one-off colors. Check contrast and focus visibility in both themes.
 - **Prefer restraint over decoration:** Avoid gratuitous pills, thick outlines, prominent shadows, oversized icons, and motion that does not communicate state. Hover feedback should be subtle; selected and pressed states should be clear and persistent.
 - **Make compact layouts intentional:** Let controls wrap at narrow widths without clipping. Keep labels and instructions readable, preserve practical click targets, and avoid fixed widths that assume a desktop-sized reader.
-- **Study navigation:** Keep Bookshelves and Explorer Tree in the library view switcher. Show Workspace and Flashcards as standalone sidebar buttons below Counters and To-Do List. Match the sidebar header control corners to those cards.
+- **Study navigation:** Keep Bookshelves and Explorer Tree in the library view switcher. Show Workspace and Flashcards as a two-tab rail below Counters and To-Do List, with a visible active underline so they read as navigation rather than expandable cards. Match the sidebar header control corners to those cards.
 
 When an older visual rule conflicts with these practical patterns, preserve the warm palette and library character while following the cleaner, role-based treatment above. A specific physical metaphor should support the content; it should not be applied indiscriminately to every interface element.
 
