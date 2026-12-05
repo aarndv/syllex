@@ -936,18 +936,6 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             <button type="button" className="toolbar-btn toolbar-icon-action" title="Open Notes" aria-label="Open Notes"
               onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}><PencilIcon size={16} /></button>
             <span className="doc-title" title={node.name}>{node.name}</span>
-            {settings.showReadingFilterIndicator && (
-              <button
-                type="button"
-                className={`reader-filter-indicator mode-${viewMode}`}
-                onClick={cycleViewMode}
-                title={`${VIEW_MODE_LABELS[viewMode]} · Press D to cycle reading filters`}
-                aria-label={`Reading filter: ${VIEW_MODE_LABELS[viewMode]}. Press D to cycle filters`}
-                aria-keyshortcuts="D"
-              >
-                <span>{VIEW_MODE_SHORT_LABELS[viewMode]}</span>
-              </button>
-            )}
           </div>
 
           <div className="toolbar-main-controls">
@@ -997,6 +985,19 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           <div className="toolbar-right" ref={toolsMenuRef} onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setIsToolsOpen(false);
           }}>
+            {settings.showReadingFilterIndicator && (
+              <button
+                type="button"
+                className={`reader-filter-indicator mode-${viewMode}`}
+                onClick={cycleViewMode}
+                title={`${VIEW_MODE_LABELS[viewMode]} · Press D to cycle reading filters`}
+                aria-label={`Reading filter: ${VIEW_MODE_LABELS[viewMode]}. Press D to cycle filters`}
+                aria-keyshortcuts="D"
+              >
+                <span className="reader-filter-caption" aria-hidden="true">Filter</span>
+                <span>{VIEW_MODE_SHORT_LABELS[viewMode]}</span>
+              </button>
+            )}
             <button type="button" ref={toolsButtonRef} className="toolbar-btn tools-toggle-btn"
               aria-label="Reader tools" aria-expanded={isToolsOpen}
               aria-controls={isToolsOpen ? toolsPanelId : undefined}
