@@ -34,6 +34,12 @@ export const ExternalLinkIcon: React.FC<IconProps> = ({ className = "", size = 1
   </svg>
 );
 
+export const CodeIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`inline-icon ${className}`} aria-hidden="true">
+    <path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" />
+  </svg>
+);
+
 export const PageModeIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" className={`inline-icon ${className}`} aria-hidden="true">
     <rect x="5" y="3" width="14" height="18" rx="1" />

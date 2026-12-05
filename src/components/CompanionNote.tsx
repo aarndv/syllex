@@ -4,7 +4,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { Markdown } from "@tiptap/markdown";
 import { pageLinkHref, pageLinkNumber, safeCompanionLink, safeMarkdownLink } from "../utils/markdownSafety";
 import { companionEditorExtensions, safeEditorDocument } from "../utils/companionMarkdown";
-import { CloseIcon, PencilIcon } from "./Icons";
+import { CloseIcon, CodeIcon, PencilIcon } from "./Icons";
 import "./CompanionNote.css";
 
 interface Note { id: string; module: string; content: string; revision: string }
@@ -54,15 +54,23 @@ function FormattedEditor({ content, onChange, currentPage, onBind, onFollow }: {
     }
   }
   return <div className="companion-formatted">
-    <div className="companion-format-toolbar" aria-label="Note formatting">
-      <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
-      <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
-      <button type="button" aria-label="Bold" title="Bold" aria-pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><strong>B</strong></button>
-      <button type="button" aria-label="Italic" title="Italic" aria-pressed={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><em>I</em></button>
-      <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()}>Bullets</button>
-      <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()}>Numbers</button>
-      <button type="button" aria-label="Insert link" title="Insert link" onClick={addLink}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" /><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" /></svg></button>
-      {currentPage !== undefined && <button type="button" onClick={() => { void addPageLink(); }} aria-label={`Link current page ${currentPage}`} title={`Insert a link to page ${currentPage}`}>Link current page</button>}
+    <div className="companion-format-toolbar" role="toolbar" aria-label="Note formatting">
+      <div className="companion-format-group" role="group" aria-label="Headings">
+        <button type="button" aria-label="Heading 1" title="Heading 1" aria-pressed={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
+        <button type="button" aria-label="Heading 2" title="Heading 2" aria-pressed={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
+      </div>
+      <div className="companion-format-group" role="group" aria-label="Text style">
+        <button type="button" aria-label="Bold" title="Bold" aria-pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><strong>B</strong></button>
+        <button type="button" aria-label="Italic" title="Italic" aria-pressed={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><em>I</em></button>
+      </div>
+      <div className="companion-format-group" role="group" aria-label="Lists">
+        <button type="button" aria-label="Bulleted list" title="Bulleted list" aria-pressed={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12" /><circle cx="4" cy="6" r="1" fill="currentColor" /><circle cx="4" cy="12" r="1" fill="currentColor" /><circle cx="4" cy="18" r="1" fill="currentColor" /></svg></button>
+        <button type="button" aria-label="Numbered list" title="Numbered list" aria-pressed={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 5h2v4M3 15h2l-2 3h2" /></svg></button>
+      </div>
+      <div className="companion-format-group" role="group" aria-label="Links">
+        <button type="button" aria-label="Insert link" title="Insert link" onClick={addLink}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" /><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" /></svg></button>
+        {currentPage !== undefined && <button type="button" onClick={() => { void addPageLink(); }} aria-label={`Link current page ${currentPage}`} title={`Link current page ${currentPage}`}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" /><path d="M15 3v5h4M8 14h8M8 17h5" /></svg></button>}
+      </div>
     </div>
     <div className="companion-editor-scroll" onMouseDown={focusBlankArea} onClickCapture={(event) => {
       const anchor = (event.target as HTMLElement).closest("a");
@@ -240,10 +248,14 @@ export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, 
 
   return <section className="companion-note-panel" aria-label="Companion note">
     <header className="companion-note-header">
-      <strong>Notes</strong>
-      <span role="status" aria-live="polite">{status === "saved" ? "Saved" : status === "editing" ? "Unsaved changes" : status === "saving" ? "Saving…" : "Save failed"}</span>
-      <button type="button" className="companion-mode-button" aria-pressed={raw} disabled={!note} onClick={() => setRaw((value) => !value)} title={raw ? "Switch to formatted editing" : "Edit raw Markdown"}><PencilIcon size={15} />{raw ? "Formatted" : "Raw"}</button>
-      <button type="button" className="companion-close-button" aria-label="Close notes" title="Close notes" onClick={onClose}><CloseIcon size={16} /></button>
+      <div className="companion-note-heading">
+        <strong>Notes</strong>
+        <span className={`companion-save-status status-${status}`} role="status" aria-live="polite">{status === "saved" ? "Saved" : status === "editing" ? "Unsaved changes" : status === "saving" ? "Saving…" : "Save failed"}</span>
+      </div>
+      <div className="companion-note-actions">
+        <button type="button" className="companion-mode-button" aria-label={raw ? "Switch to formatted editing" : "Edit raw Markdown"} aria-pressed={raw} disabled={!note} onClick={() => setRaw((value) => !value)} title={raw ? "Switch to formatted editing" : "Edit raw Markdown"}>{raw ? <PencilIcon size={16} /> : <CodeIcon size={16} />}</button>
+        <button type="button" className="companion-close-button" aria-label="Close notes" title="Close notes" onClick={onClose}><CloseIcon size={16} /></button>
+      </div>
     </header>
     {linkMessage && <div className="companion-note-error" role="alert"><p>{linkMessage}</p>{canRebind && <button type="button" onClick={() => { void bindLinks(true).catch(() => {}); }}>Rebind page links to current module</button>}</div>}
     {!note && !error && <p className="companion-note-state">Opening note…</p>}
