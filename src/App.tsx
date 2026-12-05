@@ -824,6 +824,18 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
             <div className="sidebar-content">
               <SidebarCountersWidget />
               <SidebarTodoList />
+              {scanResult && (
+                <nav className="sidebar-view-navigation" aria-label="Study views">
+                  <button type="button" className="sidebar-view-button" onClick={() => setWorkspaceOpen(true)}>
+                    Workspace{workspaceState.layout ? ` (${Object.keys(workspaceState.panes).length})` : ""}
+                  </button>
+                  <button type="button" className={`sidebar-view-button ${activeViewMode === "flashcards" ? "active" : ""}`}
+                    aria-current={activeViewMode === "flashcards" ? "page" : undefined}
+                    onClick={() => { setActiveNode(null); setActiveViewMode("flashcards"); }}>
+                    Flashcards
+                  </button>
+                </nav>
+              )}
             </div>
           </aside>
         )}
@@ -882,9 +894,6 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                 </span>
 
                 <div className="view-toggle-button-group">
-                  <button type="button" className="toggle-mode-btn" onClick={() => setWorkspaceOpen(true)}>
-                    Workspace{workspaceState.layout ? ` (${Object.keys(workspaceState.panes).length})` : ""}
-                  </button>
                   <button
                     className={`toggle-mode-btn ${activeViewMode === "bookshelf" ? "active" : ""}`}
                     onClick={() => setActiveViewMode("bookshelf")}
@@ -898,10 +907,6 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                     title="Tree Explorer View"
                   >
                     <TreeListIcon size={14} /> Explorer Tree
-                  </button>
-                  <button type="button" className={`toggle-mode-btn ${activeViewMode === "flashcards" ? "active" : ""}`}
-                    onClick={() => { setActiveNode(null); setActiveViewMode("flashcards"); }}>
-                    Flashcards
                   </button>
                 </div>
               </div>

@@ -24,7 +24,7 @@
   min-width: 0;
   background-color: rgba(255, 255, 255, 0.1);
   padding: 0.4rem 0.65rem;
-  border-radius: 4px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
@@ -52,7 +52,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: 12px;
   background-color: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: rgba(255, 255, 255, 0.85);
@@ -144,7 +144,7 @@
   padding: 0.45rem 0.6rem;
   background-color: rgba(22, 62, 38, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 4px;
+  border-radius: 12px;
 }
 
 .tracker-label-row {

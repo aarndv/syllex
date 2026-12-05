@@ -315,6 +315,10 @@ html[data-theme="light"] .search-trigger-btn:hover {
   line-height: 1;
 }
 
+.vault-actions .icon-btn {
+  border-radius: 12px;
+}
+
 .primary-icon-btn {
   background-color: #2a4c38;
   color: #fbf9f4;
@@ -479,6 +483,45 @@ html[data-theme="light"] .search-trigger-btn:hover {
   overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) rgba(0, 0, 0, 0.1);
+}
+
+.sidebar-view-navigation {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-view-button {
+  width: 100%;
+  margin: 0.6rem 0;
+  padding: 0.9rem 0.75rem;
+  background-color: rgba(22, 62, 38, 0.6);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.sidebar-view-button:hover,
+.sidebar-view-button.active {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+html[data-theme="light"] .sidebar-view-button {
+  background-color: #eee9df;
+  border-color: #143222;
+  color: #143222;
+}
+
+html[data-theme="light"] .sidebar-view-button:hover,
+html[data-theme="light"] .sidebar-view-button.active {
+  background-color: #d8cebd;
 }
 
 .sidebar-footer {
