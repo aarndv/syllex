@@ -8,14 +8,48 @@ const HISTORY = `${LIBRARY}/History 310`;
 const encoder = new TextEncoder();
 
 function makePdf(title: string, course: string): number[] {
-  const text = `BT /F1 22 Tf 72 720 Td (${title}) Tj /F1 12 Tf 0 -32 Td (${course}) Tj ET`;
+  const pages = [
+    {
+      heading: title,
+      lines: [course, "This sample document has three pages.", "Use the reader toolbar to move between pages."],
+    },
+    {
+      heading: "Key ideas",
+      lines: [`Review the core concepts from ${course}.`, `Notice how each idea connects to ${title}.`, "Add highlights or notes as you read."],
+    },
+    {
+      heading: "Review prompts",
+      lines: ["What is the central takeaway?", "Which detail would you like to revisit?", "Can you summarize the topic in one sentence?"],
+    },
+  ];
+  const escapePdfText = (text: string) => text.replace(/[\\()]/g, "\\$&");
+  const firstPageObjectId = 3;
+  const fontObjectId = firstPageObjectId + pages.length * 2;
+  const pageObjectIds = pages.map((_, index) => firstPageObjectId + index * 2);
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-    `<< /Length ${encoder.encode(text).length} >>\nstream\n${text}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Type /Pages /Kids [${pageObjectIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`,
   ];
+
+  pages.forEach((page, index) => {
+    const pageObjectId = pageObjectIds[index];
+    const contentObjectId = pageObjectId + 1;
+    const textLines = [
+      "BT",
+      "/F1 22 Tf",
+      "72 720 Td",
+      `(${escapePdfText(page.heading)}) Tj`,
+      "/F1 12 Tf",
+      ...page.lines.flatMap((line) => ["0 -30 Td", `(${escapePdfText(line)}) Tj`]),
+      "ET",
+      `BT /F1 10 Tf 72 40 Td (Page ${index + 1} of ${pages.length}) Tj ET`,
+    ].join("\n");
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontObjectId} 0 R >> >> /Contents ${contentObjectId} 0 R >>`,
+      `<< /Length ${encoder.encode(textLines).length} >>\nstream\n${textLines}\nendstream`,
+    );
+  });
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
 
   let pdf = "%PDF-1.4\n";
   const offsets = [0];
