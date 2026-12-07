@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { ClockIcon, SidebarToggleIcon } from "./Icons";
+import { ClockIcon, CloseIcon } from "./Icons";
 import { getDaysUntil, getTrimesterPercent } from "../utils/academicDates";
 import "./SidebarAcademicWidget.css";
 
@@ -113,7 +113,7 @@ export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({ on
             title="Hide Sidebar"
             aria-label="Hide Sidebar"
           >
-            <SidebarToggleIcon size={20} />
+            <CloseIcon size={14} />
           </button>
         )}
       </div>
