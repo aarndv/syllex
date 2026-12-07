@@ -13,6 +13,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   SearchIcon,
+  SidebarToggleIcon,
   ChevronUpIcon,
   ChevronDownIcon,
   FitWidthIcon,
@@ -886,7 +887,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               className="drawer-toggle-btn"
               title="Collapse sidebar"
             >
-              <CloseIcon size={14} />
+              <SidebarToggleIcon size={20} />
             </button>
           </div>
         </div>
