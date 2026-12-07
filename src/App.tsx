@@ -692,16 +692,6 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
 
       <header className={`app-header ${isSidebarHidden ? "with-clock" : ""}`}>
         <div className="header-left-group">
-          {isSidebarHidden && (
-            <button
-              onClick={() => setIsSidebarHidden(false)}
-              className="icon-btn sidebar-toggle-btn is-collapsed"
-              title="Show Sidebar"
-              aria-label="Show Sidebar"
-            >
-              <SidebarToggleIcon size={18} />
-            </button>
-          )}
           <button
             type="button"
             className="header-title-btn"
@@ -819,8 +809,20 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         </div>
       </header>
 
-      {scanResult && (
-        <nav className="app-subheader" aria-label="Study views">
+      {(scanResult || isSidebarHidden) && (
+        <nav className="app-subheader" aria-label={scanResult ? "Study views" : "Sidebar controls"}>
+          {isSidebarHidden && (
+            <button
+              type="button"
+              className="app-subheader-sidebar-toggle"
+              onClick={() => setIsSidebarHidden(false)}
+              title="Show Sidebar"
+              aria-label="Show Sidebar"
+            >
+              <SidebarToggleIcon size={16} />
+            </button>
+          )}
+          {scanResult && <>
           <button
             type="button"
             className={`app-subheader-tab ${workspaceOpen ? "active" : ""}`}
@@ -859,6 +861,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               <SearchIcon size={15} />
             </button>
           </form>
+          </>}
         </nav>
       )}
 
