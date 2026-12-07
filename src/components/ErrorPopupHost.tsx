@@ -3,14 +3,14 @@ import { createPortal } from "react-dom";
 import { reportError, subscribeToErrors } from "../utils/errorNotifications";
 import "./ErrorPopupHost.css";
 
-type Notice = { id: number; message: string };
+type Notice = { id: number; message: string; expanded: boolean };
 let nextId = 0;
 
 export function ErrorPopupHost() {
   const [notices, setNotices] = useState<Notice[]>([]);
 
   useEffect(() => subscribeToErrors((message) => {
-    setNotices((current) => [...current, { id: ++nextId, message }]);
+    setNotices((current) => [...current, { id: ++nextId, message, expanded: false }]);
   }), []);
 
   useEffect(() => {
@@ -29,11 +29,36 @@ export function ErrorPopupHost() {
 
   return createPortal(
     <div className="syllex-error-stack" aria-label="Error messages">
-      {notices.map(({ id, message }) => <div className="syllex-error-popup" role="alert" key={id}>
-        <div className="syllex-error-heading">Syllex couldn’t complete that</div>
-        <p>{message}</p>
-        <button type="button" aria-label="Dismiss error" onClick={() => setNotices((current) => current.filter((notice) => notice.id !== id))}>Dismiss</button>
-      </div>)}
+      {notices.map(({ id, message, expanded }) => {
+        const previewLimit = 96;
+        const showMore = message.length > previewLimit;
+        const lastSpace = message.lastIndexOf(" ", previewLimit);
+        const preview = message.slice(0, lastSpace > 56 ? lastSpace : previewLimit).trimEnd();
+
+        return <div className="syllex-error-popup" role="alert" key={id}>
+          <div className="syllex-error-heading-row">
+            <div className="syllex-error-heading">Syllex couldn’t complete that</div>
+            <button
+              className="syllex-error-dismiss"
+              type="button"
+              aria-label="Dismiss error"
+              title="Dismiss"
+              onClick={() => setNotices((current) => current.filter((notice) => notice.id !== id))}
+            >
+              ×
+            </button>
+          </div>
+          <p>{showMore && !expanded ? `${preview}…` : message}</p>
+          {showMore && <button
+            className="syllex-error-details-toggle"
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setNotices((current) => current.map((notice) => notice.id === id ? { ...notice, expanded: !notice.expanded } : notice))}
+          >
+            {expanded ? "See less" : "See more"}
+          </button>}
+        </div>;
+      })}
     </div>,
     document.body,
   );

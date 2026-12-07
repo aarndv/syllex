@@ -134,9 +134,11 @@ export const SidebarCountersWidget: React.FC = () => {
           onClick={() => setIsExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
         >
-          {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-          <CounterIcon size={13} />
           <span className="counters-title">Counters</span>
+          <span className="counters-heading-icons" aria-hidden="true">
+            <CounterIcon size={13} />
+            {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
+          </span>
         </button>
         {isExpanded && (
           <div className="counters-header-actions">

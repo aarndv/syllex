@@ -105,6 +105,22 @@ html[data-theme="light"] .pdf-drawer.is-resizing .pdf-drawer-resizer::after {
   gap: 0.4rem;
 }
 
+.drawer-header-actions .drawer-toggle-btn {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.drawer-header-actions .drawer-toggle-btn:hover {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.drawer-header-actions .drawer-toggle-btn:focus-visible {
+  outline: 2px solid var(--app-focus-ring, #8ebc95);
+  outline-offset: 2px;
+}
+
 .drawer-header h3 {
   display: inline-flex;
   align-items: center;
@@ -1198,6 +1214,16 @@ html[data-theme="light"] .drawer-toggle-btn {
 html[data-theme="light"] .drawer-toggle-btn:hover {
   background-color: #143222;
   color: #ffffff;
+}
+
+html[data-theme="light"] .drawer-header-actions .drawer-toggle-btn {
+  background: transparent;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .drawer-header-actions .drawer-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 html[data-theme="light"] .pdf-viewer-toolbar {

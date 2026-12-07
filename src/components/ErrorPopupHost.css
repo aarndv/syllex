@@ -12,36 +12,101 @@
 }
 
 .syllex-error-popup {
+  --error-dismiss-hover: rgba(27, 54, 39, 0.08);
   pointer-events: auto;
-  padding: 15px 16px;
+  padding: 14px;
   color: #1b3627;
   background: #fbf9f4;
-  border: 1px solid #b9d1bd;
-  border-left: 4px solid #426d50;
-  border-radius: 12px;
-  box-shadow: 0 12px 35px rgba(0, 0, 0, .28);
+  border: 1px solid rgba(66, 109, 80, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(14px);
+  overflow-wrap: break-word;
+}
+
+.syllex-error-heading-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.8rem;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.syllex-error-heading {
+  min-width: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.syllex-error-popup p {
+  margin: 0.65rem 0 0;
+  color: color-mix(in srgb, currentColor 88%, transparent);
+  font-size: 0.91rem;
+  line-height: 1.48;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
-.syllex-error-heading { font-weight: 700; }
-.syllex-error-popup p { margin: 7px 0 12px; line-height: 1.45; white-space: pre-line; }
-.syllex-error-popup button {
-  display: block;
-  margin-left: auto;
-  padding: 6px 10px;
-  border-radius: 7px;
-  border: 1px solid currentColor;
-  color: inherit;
-  background: transparent;
+.syllex-error-details-toggle {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+  color: #426d50;
+  background: none;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
   cursor: pointer;
 }
-.syllex-error-popup button:focus-visible { outline: 2px solid var(--app-focus-ring, #8ebc95); outline-offset: 2px; }
+
+.syllex-error-details-toggle:hover {
+  text-decoration: underline;
+}
+
+.syllex-error-details-toggle:focus-visible {
+  outline: 2px solid var(--app-focus-ring, #8ebc95);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.syllex-error-dismiss {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: currentColor;
+  background: transparent;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.68;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.syllex-error-dismiss:hover {
+  background: var(--error-dismiss-hover);
+  opacity: 1;
+}
+
+.syllex-error-dismiss:focus-visible {
+  outline: 2px solid var(--app-focus-ring, #8ebc95);
+  outline-offset: 2px;
+  opacity: 1;
+}
 
 html[data-theme="dark"] .syllex-error-popup {
+  --error-dismiss-hover: rgba(255, 255, 255, 0.1);
   color: #e2e8f0;
   background: #14271b;
-  border-color: #365c42;
-  border-left-color: #8ebc95;
+  border-color: rgba(142, 188, 149, 0.24);
+}
+
+html[data-theme="dark"] .syllex-error-details-toggle {
+  color: #a9cfaf;
 }
 
 .app-crash-state { padding: 2rem; text-align: center; }

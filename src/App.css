@@ -661,11 +661,11 @@ html[data-theme="light"] .header-actions-group .search-trigger-btn:hover {
   border-radius: 7px;
   color: #d2e0d2;
   font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 500;
+  font-size: 0.84rem;
+  font-weight: 450;
   text-align: left;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  text-transform: none;
+  letter-spacing: 0;
   cursor: pointer;
 }
 

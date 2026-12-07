@@ -85,12 +85,14 @@ export const SidebarTodoList: React.FC = () => {
           onClick={() => setIsExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
         >
-          {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-          <span className="todo-title">To-Do List</span>
+          <span className="todo-title">To-do list</span>
+          <span className="todo-heading-trailing">
+            <span className="todo-badge">
+              {completedCount}/{todos.length} done
+            </span>
+            {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
+          </span>
         </button>
-        <span className="todo-badge">
-          {completedCount}/{todos.length} done
-        </span>
       </header>
 
       {isExpanded && <div className="todo-drawer-content">
