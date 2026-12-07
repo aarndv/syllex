@@ -10,6 +10,9 @@ import {
   CloseIcon,
   RefreshIcon,
   ScrollIcon,
+  HighlighterIcon,
+  PageModeIcon,
+  ContinuousModeIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   SearchIcon,
@@ -17,6 +20,8 @@ import {
   ChevronUpIcon,
   ChevronDownIcon,
   FitWidthIcon,
+  ExpandIcon,
+  MoonIcon,
   SettingsIcon,
   DuplicateIcon,
   PencilIcon,
@@ -975,11 +980,12 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
 
             <button
               onClick={() => setIsContinuousScroll((prev) => !prev)}
-              className={`toolbar-btn scroll-toggle-btn ${isContinuousScroll ? "active" : ""}`}
-              title="Toggle Continuous Scroll / Single Page Mode"
+              className={`toolbar-btn toolbar-icon-action scroll-toggle-btn ${isContinuousScroll ? "active" : ""}`}
+              title={isContinuousScroll ? "Continuous scroll; switch to single page" : "Single page; switch to continuous scroll"}
+              aria-label={isContinuousScroll ? "Switch to single-page view" : "Switch to continuous scroll"}
               aria-pressed={isContinuousScroll}
             >
-              <ScrollIcon size={14} /> <span>{isContinuousScroll ? "Continuous" : "Single Page"}</span>
+              {isContinuousScroll ? <ContinuousModeIcon size={16} /> : <PageModeIcon size={16} />}
             </button>
           </div>
 
@@ -1007,126 +1013,94 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </button>
             {isToolsOpen && <div id={toolsPanelId} ref={toolsPanelRef} className="toolbar-tools-panel"
               role="group" aria-label="Reader tools">
-            <button type="button" className={`toolbar-btn ${settings.pageSidebarVisible ? "active" : ""}`}
-              title="Toggle page previews (T)" aria-pressed={settings.pageSidebarVisible}
-              onClick={() => onUpdateSettings({ ...settings, pageSidebarVisible: !settings.pageSidebarVisible })}>Pages</button>
-            <div className="reading-ruler-tool-row">
-              <button type="button" className={`toolbar-btn ${readingRulerEnabled ? "active" : ""}`}
-                title="Toggle reading ruler" aria-pressed={readingRulerEnabled}
-                disabled={loading || !!error || !pdfDoc}
-                onClick={() => { setReadingRulerEnabled((enabled) => !enabled); setReadingRulerSettingsOpen(false); }}>Reading ruler</button>
-              <button type="button" className="toolbar-btn reading-ruler-settings-btn"
-                aria-label="Customize reading ruler" title="Customize reading ruler"
-                aria-expanded={readingRulerSettingsOpen} aria-controls={readingRulerSettingsId}
-                disabled={loading || !!error || !pdfDoc}
-                onClick={() => setReadingRulerSettingsOpen((open) => !open)}><SettingsIcon size={15} /></button>
-            </div>
-            {readingRulerSettingsOpen && <div id={readingRulerSettingsId} role="group" aria-label="Reading ruler settings"><ReadingRulerSettings
-              dragMode={readingRulerDragMode} onDragModeChange={setReadingRulerDragMode}
-              height={readingRulerHeight} onHeightChange={setReadingRulerHeight}
-              color={readingRulerColor} onColorChange={setReadingRulerColor}
-              opacity={readingRulerOpacity} onOpacityChange={setReadingRulerOpacity} /></div>}
-            <button type="button" className={`toolbar-btn highlighter-toggle ${highlightEnabled ? "active" : ""}`}
-              title="Toggle highlight tool (H)" aria-label={erasingHighlights ? "Highlight eraser (H)" : `Highlight with ${highlightColor} (H)`}
-              aria-keyshortcuts="H" aria-pressed={highlightEnabled} disabled={loading || !!error || !pdfDoc}
-              onClick={() => { setIsSearchOpen(false); setHighlightEnabled((current) => !current); }}>
-              <span>{erasingHighlights ? "Eraser" : "Highlight"}</span>
-              {!erasingHighlights && <span className="highlighter-color-chip" aria-hidden="true"
-                style={{ backgroundColor: HIGHLIGHT_COLORS.find((color) => color.id === highlightColor)?.swatch }} />}
-            </button>
-            {selectedHighlightId && <button type="button" className="toolbar-btn" onClick={() => { void handleDeleteHighlight(selectedHighlightId); }}>Remove highlight</button>}
-            <button type="button" className="toolbar-btn" aria-expanded={commentsOpen} aria-controls="pdf-highlight-comments"
-              onClick={() => setCommentsOpen((open) => !open)} disabled={!highlights.length}>Comments</button>
-            {/* Find in Document Button */}
-            <button
-              onClick={handleToggleSearch}
-              className={`toolbar-btn search-doc-btn ${isSearchOpen ? "active" : ""}`}
-              title="Find in document (Ctrl+F)"
-              aria-pressed={isSearchOpen}
-            >
-              <span>Find</span> <SearchIcon size={14} />
-            </button>
+              <button type="button" className="toolbar-menu-item"
+                title="Toggle page previews (T)" aria-pressed={settings.pageSidebarVisible}
+                onClick={() => onUpdateSettings({ ...settings, pageSidebarVisible: !settings.pageSidebarVisible })}>
+                <PageModeIcon size={16} /><span>Page previews</span>
+                {settings.pageSidebarVisible && <CheckIcon size={15} className="toolbar-menu-trailing" />}
+              </button>
+              <div className="reading-ruler-tool-row">
+                <button type="button" className={`toolbar-menu-item ${readingRulerEnabled ? "active" : ""}`}
+                  title="Toggle reading ruler" aria-pressed={readingRulerEnabled}
+                  disabled={loading || !!error || !pdfDoc}
+                  onClick={() => { setReadingRulerEnabled((enabled) => !enabled); setReadingRulerSettingsOpen(false); }}>
+                  <ScrollIcon size={16} /><span>Reading ruler</span>
+                </button>
+                <button type="button" className="toolbar-menu-icon-button reading-ruler-settings-btn"
+                  aria-label="Customize reading ruler" title="Customize reading ruler"
+                  aria-expanded={readingRulerSettingsOpen} aria-controls={readingRulerSettingsId}
+                  disabled={loading || !!error || !pdfDoc}
+                  onClick={() => setReadingRulerSettingsOpen((open) => !open)}><SettingsIcon size={15} /></button>
+              </div>
+              {readingRulerSettingsOpen && <div className="toolbar-tools-submenu" id={readingRulerSettingsId} role="group" aria-label="Reading ruler settings"><ReadingRulerSettings
+                dragMode={readingRulerDragMode} onDragModeChange={setReadingRulerDragMode}
+                height={readingRulerHeight} onHeightChange={setReadingRulerHeight}
+                color={readingRulerColor} onColorChange={setReadingRulerColor}
+                opacity={readingRulerOpacity} onOpacityChange={setReadingRulerOpacity} /></div>}
+              <button type="button" className={`toolbar-menu-item ${highlightEnabled ? "active" : ""}`}
+                title="Toggle highlight tool (H)" aria-label={erasingHighlights ? "Highlight eraser (H)" : `Highlight with ${highlightColor} (H)`}
+                aria-keyshortcuts="H" aria-pressed={highlightEnabled} disabled={loading || !!error || !pdfDoc}
+                onClick={() => { setIsSearchOpen(false); setHighlightEnabled((current) => !current); }}>
+                {erasingHighlights ? <CloseIcon size={16} /> : <HighlighterIcon size={16} />}
+                <span>{erasingHighlights ? "Eraser" : "Highlight"}</span>
+                {!erasingHighlights && <span className="highlighter-color-chip toolbar-menu-trailing" aria-hidden="true"
+                  style={{ backgroundColor: HIGHLIGHT_COLORS.find((color) => color.id === highlightColor)?.swatch }} />}
+              </button>
+              {selectedHighlightId && <button type="button" className="toolbar-menu-item" onClick={() => { void handleDeleteHighlight(selectedHighlightId); }}>
+                <CloseIcon size={16} /><span>Remove highlight</span>
+              </button>}
+              <button type="button" className="toolbar-menu-item" aria-expanded={commentsOpen} aria-controls="pdf-highlight-comments"
+                onClick={() => setCommentsOpen((open) => !open)} disabled={!highlights.length}>
+                <PencilIcon size={16} /><span>Comments</span>
+              </button>
+              <button type="button" onClick={handleToggleSearch}
+                className={`toolbar-menu-item ${isSearchOpen ? "active" : ""}`}
+                title="Find in document (Ctrl+F)" aria-pressed={isSearchOpen}>
+                <SearchIcon size={16} /><span>Find in document</span>
+              </button>
 
-            <div className="filter-dropdown-group" title="Select Dark Mode Reading Filter (Shortcut: Press 'D' to cycle)">
-              <label htmlFor="view-mode-select" className="filter-group-label">Filter:</label>
-              <div className="custom-select-wrapper">
-                <select
-                  id="view-mode-select"
-                  value={viewMode}
+              <label className="toolbar-menu-field" htmlFor="view-mode-select"
+                title="Select reading filter (Shortcut: Press 'D' to cycle)">
+                <MoonIcon size={16} /><span>Reading filter</span>
+                <select id="view-mode-select" value={viewMode}
                   onChange={(e) => handleSelectViewMode(e.target.value as DocumentViewMode)}
-                  className={`view-mode-select mode-${viewMode}`}
-                >
-                  <option value="original">Original (Full Color)</option>
-                  <option value="fast-dark">Fast Dark Mode</option>
+                  className={`view-mode-select mode-${viewMode}`}>
+                  <option value="original">Original</option>
+                  <option value="fast-dark">Fast Dark</option>
                   <option value="sepia">Warm Sepia</option>
                   <option value="dark-sepia">Midnight Sepia</option>
-                  <option value="grayscale">Monochrome Grayscale</option>
-                  <option value="high-contrast-dark">High Contrast Dark</option>
-                  <option value="ocean-dark">Ocean Dark Blue</option>
+                  <option value="grayscale">Grayscale</option>
+                  <option value="high-contrast-dark">High Contrast</option>
+                  <option value="ocean-dark">Ocean Dark</option>
                 </select>
-              </div>
-            </div>
+              </label>
 
-            {/* Fit to Width Button */}
-            <button
-              onClick={handleToggleFitWidth}
-              className={`toolbar-btn fit-width-btn ${isFitWidth ? "active" : ""}`}
-              title="Fit to width (Ctrl+0)"
-              aria-pressed={isFitWidth}
-            >
-              <span>Fit Width</span> <FitWidthIcon size={14} />
-            </button>
-
-            <div className="toolbar-control-group zoom-controls">
-              <button
-                onClick={handleZoomOut}
-                disabled={zoom <= MIN_ZOOM}
-                className="toolbar-icon-btn"
-                title="Zoom Out (Ctrl - or -)"
-                aria-label="Zoom Out"
-              >
-                -
+              <button type="button" onClick={handleToggleFitWidth}
+                className={`toolbar-menu-item ${isFitWidth ? "active" : ""}`}
+                title="Fit to width (Ctrl+0)" aria-pressed={isFitWidth}>
+                <FitWidthIcon size={16} /><span>Fit to width</span>
+                {isFitWidth && <CheckIcon size={15} className="toolbar-menu-trailing" />}
               </button>
-              <div className="custom-select-wrapper zoom-select-wrapper">
-                <select
-                  value={isFitWidth ? "fit-width" : String(Math.round(zoom * 100))}
-                  onChange={handleSelectZoom}
-                  className="zoom-select"
-                  aria-label="Zoom level"
-                  title="Zoom percentage (Presets)"
-                >
-                  {isFitWidth ? (
-                    <option value="fit-width">Fit Width ({Math.round(zoom * 100)}%)</option>
-                  ) : (
-                    <option value="fit-width">Fit Width</option>
-                  )}
+
+              <div className="toolbar-menu-field toolbar-menu-zoom-field">
+                <ExpandIcon size={16} /><span>Zoom</span>
+                <button type="button" className="toolbar-menu-step" onClick={handleZoomOut}
+                  disabled={zoom <= MIN_ZOOM} title="Zoom out" aria-label="Zoom out">−</button>
+                <select value={isFitWidth ? "fit-width" : String(Math.round(zoom * 100))}
+                  onChange={handleSelectZoom} className="zoom-select" aria-label="Zoom level"
+                  title="Zoom percentage (presets)">
+                  {isFitWidth ? <option value="fit-width">Fit</option> : <option value="fit-width">Fit width</option>}
                   {!isFitWidth && !PRESET_ZOOMS.includes(Math.round(zoom * 100)) && (
                     <option value={String(Math.round(zoom * 100))}>{Math.round(zoom * 100)}%</option>
                   )}
-                  <option value="50">50%</option>
-                  <option value="75">75%</option>
-                  <option value="90">90%</option>
-                  <option value="100">100%</option>
-                  <option value="110">110%</option>
-                  <option value="125">125%</option>
-                  <option value="150">150%</option>
-                  <option value="175">175%</option>
-                  <option value="200">200%</option>
-                  <option value="250">250%</option>
-                  <option value="300">300%</option>
-                  <option value="400">400%</option>
+                  <option value="50">50%</option><option value="75">75%</option><option value="90">90%</option>
+                  <option value="100">100%</option><option value="110">110%</option><option value="125">125%</option>
+                  <option value="150">150%</option><option value="175">175%</option><option value="200">200%</option>
+                  <option value="250">250%</option><option value="300">300%</option><option value="400">400%</option>
                 </select>
+                <button type="button" className="toolbar-menu-step" onClick={handleZoomIn}
+                  disabled={zoom >= MAX_ZOOM} title="Zoom in" aria-label="Zoom in">+</button>
               </div>
-              <button
-                onClick={handleZoomIn}
-                disabled={zoom >= MAX_ZOOM}
-                className="toolbar-icon-btn"
-                title="Zoom In (Ctrl + or +)"
-                aria-label="Zoom In"
-              >
-                +
-              </button>
-            </div>
             </div>}
           </div>
           </div>
