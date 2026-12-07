@@ -40,7 +40,7 @@ import {
   SearchIcon,
   SidebarToggleIcon,
   ClockIcon,
-  ArrowRightIcon,
+  BookIcon,
 } from "./components/Icons";
 import "./App.css";
 
@@ -826,6 +826,28 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         </div>
       </header>
 
+      {scanResult && (
+        <nav className="app-subheader" aria-label="Study views">
+          <button
+            type="button"
+            className={`app-subheader-tab ${workspaceOpen ? "active" : ""}`}
+            aria-current={workspaceOpen ? "page" : undefined}
+            onClick={() => setWorkspaceOpen(true)}
+          >
+            <ShelfIcon size={15} />
+            <span>Workspace{workspaceState.layout ? ` (${Object.keys(workspaceState.panes).length})` : ""}</span>
+          </button>
+          <button
+            type="button"
+            className={`app-subheader-tab ${activeViewMode === "flashcards" ? "active" : ""}`}
+            aria-current={activeViewMode === "flashcards" ? "page" : undefined}
+            onClick={() => { setActiveNode(null); setActiveViewMode("flashcards"); }}
+          >
+            <BookIcon size={15} />
+            <span>Flashcards</span>
+          </button>
+        </nav>
+      )}
 
       <div className="app-workspace" onWheel={handleWorkspaceWheel}>
         {!isSidebarHidden && (
@@ -834,21 +856,6 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               <SidebarAcademicWidget onToggleSidebar={() => setIsSidebarHidden(true)} />
             </div>
             <div className="sidebar-content">
-              {scanResult && (
-                <nav className="sidebar-view-navigation" aria-label="Study views">
-                  <button type="button" className={`sidebar-view-button ${workspaceOpen ? "active" : ""}`}
-                    onClick={() => setWorkspaceOpen(true)}>
-                    <span>Workspace{workspaceState.layout ? ` (${Object.keys(workspaceState.panes).length})` : ""}</span>
-                    <ArrowRightIcon size={14} />
-                  </button>
-                  <button type="button" className={`sidebar-view-button ${activeViewMode === "flashcards" ? "active" : ""}`}
-                    aria-current={activeViewMode === "flashcards" ? "page" : undefined}
-                    onClick={() => { setActiveNode(null); setActiveViewMode("flashcards"); }}>
-                    <span>Flashcards</span>
-                    <ArrowRightIcon size={14} />
-                  </button>
-                </nav>
-              )}
               <SidebarCountersWidget />
               <SidebarTodoList />
             </div>
