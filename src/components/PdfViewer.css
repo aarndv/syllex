@@ -1248,6 +1248,11 @@ html[data-theme="light"] .pdf-highlight-comments { background: #f7f5ef; color: #
   font-size: 0.9rem;
 }
 
+.scroll-toggle-btn {
+  flex: 0 0 32px;
+  margin-left: auto;
+}
+
 .scroll-toggle-btn.active {
   background-color: #3d684e;
   border-color: rgba(255, 255, 255, 0.6);

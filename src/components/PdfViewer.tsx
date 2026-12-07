@@ -942,6 +942,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             <button type="button" className="toolbar-btn toolbar-icon-action" title="Open Notes" aria-label="Open Notes"
               onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}><PencilIcon size={16} /></button>
             <span className="doc-title" title={node.name}>{node.name}</span>
+            <button
+              onClick={() => setIsContinuousScroll((prev) => !prev)}
+              className={`toolbar-btn toolbar-icon-action scroll-toggle-btn ${isContinuousScroll ? "active" : ""}`}
+              title={isContinuousScroll ? "Continuous scroll; switch to single page" : "Single page; switch to continuous scroll"}
+              aria-label={isContinuousScroll ? "Switch to single-page view" : "Switch to continuous scroll"}
+              aria-pressed={isContinuousScroll}
+            >
+              {isContinuousScroll ? <ContinuousModeIcon size={16} /> : <PageModeIcon size={16} />}
+            </button>
           </div>
 
           <div className="toolbar-main-controls">
@@ -978,15 +987,6 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               </div>
             )}
 
-            <button
-              onClick={() => setIsContinuousScroll((prev) => !prev)}
-              className={`toolbar-btn toolbar-icon-action scroll-toggle-btn ${isContinuousScroll ? "active" : ""}`}
-              title={isContinuousScroll ? "Continuous scroll; switch to single page" : "Single page; switch to continuous scroll"}
-              aria-label={isContinuousScroll ? "Switch to single-page view" : "Switch to continuous scroll"}
-              aria-pressed={isContinuousScroll}
-            >
-              {isContinuousScroll ? <ContinuousModeIcon size={16} /> : <PageModeIcon size={16} />}
-            </button>
           </div>
 
           <div className="toolbar-right" ref={toolsMenuRef} onBlur={(event) => {
