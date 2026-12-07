@@ -219,27 +219,6 @@ body::before {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.sidebar-toggle-btn:hover {
-  background-color: #3d684e;
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
-.sidebar-toggle-btn.is-collapsed {
-  background-color: #163222;
-  border-color: #3d684e;
-}
-
-.app-header .sidebar-toggle-btn.is-collapsed {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-.app-header .sidebar-toggle-btn.is-collapsed:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: transparent;
-}
-
 /* Header Clock Pill (Appears when sidebar is hidden) */
 .header-clock-pill {
   display: inline-flex;
@@ -277,26 +256,6 @@ html[data-theme="light"] .sidebar-toggle-btn {
   background-color: #eee9df;
   color: #143222;
   border: 1.5px solid #143222;
-}
-
-html[data-theme="light"] .sidebar-toggle-btn:hover {
-  background-color: #143222;
-  color: #ffffff;
-}
-
-html[data-theme="light"] .sidebar-toggle-btn.is-collapsed {
-  background-color: #e4ddd0;
-  color: #143222;
-}
-
-html[data-theme="light"] .app-header .sidebar-toggle-btn.is-collapsed {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-html[data-theme="light"] .app-header .sidebar-toggle-btn.is-collapsed:hover {
-  background: rgba(255, 255, 255, 0.12);
 }
 
 html[data-theme="light"] .header-clock-pill {

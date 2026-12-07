@@ -6,7 +6,7 @@ html[data-theme="light"] {
   --button-hover-surface: rgba(20, 50, 34, 0.08);
 }
 
-button:hover:not(:disabled):not([aria-disabled="true"]) {
+button:hover:not(:disabled):not([aria-disabled="true"]):not(.no-hover-highlight) {
   background-color: var(--button-hover-surface) !important;
   background-image: none !important;
   border-color: transparent !important;

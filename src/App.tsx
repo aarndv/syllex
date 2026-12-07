@@ -814,7 +814,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           {isSidebarHidden && (
             <button
               type="button"
-              className="app-subheader-sidebar-toggle"
+              className="app-subheader-sidebar-toggle no-hover-highlight"
               onClick={() => setIsSidebarHidden(false)}
               title="Show Sidebar"
               aria-label="Show Sidebar"

@@ -109,7 +109,7 @@ export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({ on
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="icon-btn sidebar-toggle-btn"
+            className="icon-btn sidebar-toggle-btn no-hover-highlight"
             title="Hide Sidebar"
             aria-label="Hide Sidebar"
           >

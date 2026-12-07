@@ -42,11 +42,6 @@
   box-shadow: none;
 }
 
-.sidebar-clock-row .sidebar-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-}
-
 .clock-time-display {
   display: flex;
   align-items: center;
@@ -233,10 +228,6 @@ html[data-theme="light"] .clock-digits {
 html[data-theme="light"] .sidebar-clock-row .sidebar-toggle-btn {
   background: transparent;
   color: #143222;
-}
-
-html[data-theme="light"] .sidebar-clock-row .sidebar-toggle-btn:hover {
-  background: rgba(20, 50, 34, 0.1);
 }
 
 html[data-theme="light"] .academic-edit-popover {
