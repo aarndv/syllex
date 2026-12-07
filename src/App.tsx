@@ -715,6 +715,98 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         {isSidebarHidden && <HeaderClock />}
 
         <div className="header-actions-group">
+          <div className="vault-actions">
+            <div className="plus-menu-wrapper" ref={plusMenuRef}>
+              <button
+                onClick={() => setIsPlusMenuOpen((prev) => !prev)}
+                className="icon-btn primary-icon-btn"
+                title={isPlusMenuOpen ? undefined : "Create vault, new folder, or add module"}
+                aria-label="Create vault, new folder, or add module"
+                aria-haspopup="true"
+                aria-expanded={isPlusMenuOpen}
+              >
+                <PlusIcon size={16} />
+              </button>
+              {isPlusMenuOpen && (
+                <div className="plus-dropdown">
+                  <button
+                    onClick={() => {
+                      setIsPlusMenuOpen(false);
+                      setIsVaultManagerOpen(true);
+                    }}
+                  >
+                    <PlusIcon size={14} /> Create / Manage Vaults
+                  </button>
+                  {vaultPath && (
+                    <>
+                      <button
+                        onClick={() => {
+                          setIsPlusMenuOpen(false);
+                          handleCreateFolder();
+                        }}
+                      >
+                        <FolderIcon size={14} /> New Folder
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsPlusMenuOpen(false);
+                          handleAddModule();
+                        }}
+                      >
+                        <FileIcon size={14} /> Add Module
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {vaultPath && (
+              <button
+                onClick={() => scanVault(vaultPath)}
+                className="icon-btn secondary-icon-btn"
+                title="Refresh Vault Files"
+                aria-label="Refresh Vault Files"
+              >
+                <RefreshIcon size={16} />
+              </button>
+            )}
+
+            {vaultPath && scanResult && (
+              <button
+                type="button"
+                className="icon-btn secondary-icon-btn"
+                title="Unlinked Notes"
+                aria-label="Unlinked Notes"
+                onClick={() => setUnlinkedNotesOpen(true)}
+              >
+                <FileIcon size={16} />
+              </button>
+            )}
+
+            {vaultPath && (
+              <button
+                onClick={() => setIsVaultManagerOpen(true)}
+                className="icon-btn secondary-icon-btn"
+                title="Switch / Manage Vaults"
+                aria-label="Switch / Manage Vaults"
+              >
+                <SwitchIcon size={16} />
+              </button>
+            )}
+
+            {vaultPath && (
+              <button
+                onClick={handleClearVault}
+                className="icon-btn close-icon-btn"
+                title="Close Vault"
+                aria-label="Close Vault"
+              >
+                <CloseIcon size={16} />
+              </button>
+            )}
+          </div>
+
           <button
             onClick={() => setIsSearchOpen(true)}
             className="search-trigger-btn"
@@ -739,92 +831,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         {!isSidebarHidden && (
           <aside className="app-sidebar">
             <div className="sidebar-header">
-              <SidebarAcademicWidget
-                onToggleSidebar={() => setIsSidebarHidden(true)}
-              />
-              <div className="vault-actions">
-                <div className="plus-menu-wrapper" ref={plusMenuRef}>
-                  <button
-                    onClick={() => setIsPlusMenuOpen((prev) => !prev)}
-                    className="icon-btn primary-icon-btn"
-                    title={isPlusMenuOpen ? undefined : "Create vault, new folder, or add module"}
-                    aria-label="Create vault, new folder, or add module"
-                    aria-haspopup="true"
-                    aria-expanded={isPlusMenuOpen}
-                  >
-                    <PlusIcon size={16} />
-                  </button>
-                  {isPlusMenuOpen && (
-                    <div className="plus-dropdown">
-                      <button
-                        onClick={() => {
-                          setIsPlusMenuOpen(false);
-                          setIsVaultManagerOpen(true);
-                        }}
-                      >
-                        <PlusIcon size={14} /> Create / Manage Vaults
-                      </button>
-                      {vaultPath && (
-                        <>
-                          <button
-                            onClick={() => {
-                              setIsPlusMenuOpen(false);
-                              handleCreateFolder();
-                            }}
-                          >
-                            <FolderIcon size={14} /> New Folder
-                          </button>
-                          <button
-                            onClick={() => {
-                              setIsPlusMenuOpen(false);
-                              handleAddModule();
-                            }}
-                          >
-                            <FileIcon size={14} /> Add Module
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {vaultPath && (
-                  <button
-                    onClick={() => scanVault(vaultPath)}
-                    className="icon-btn secondary-icon-btn"
-                    title="Refresh Vault Files"
-                  >
-                    <RefreshIcon size={16} />
-                  </button>
-                )}
-
-                {vaultPath && scanResult && <button type="button" className="icon-btn secondary-icon-btn" title="Unlinked Notes" aria-label="Unlinked Notes"
-                  onClick={() => setUnlinkedNotesOpen(true)}><FileIcon size={16} /></button>}
-
-                {vaultPath && (
-                  <button
-                    onClick={() => setIsVaultManagerOpen(true)}
-                    className="icon-btn secondary-icon-btn"
-                    title="Switch / Manage Vaults"
-                  >
-                    <SwitchIcon size={16} />
-                  </button>
-                )}
-
-                {vaultPath && (
-                  <button
-                    onClick={handleClearVault}
-                    className="icon-btn close-icon-btn"
-                    title="Close Vault"
-                  >
-                    <CloseIcon size={16} />
-                  </button>
-                )}
-              </div>
+              <SidebarAcademicWidget onToggleSidebar={() => setIsSidebarHidden(true)} />
             </div>
             <div className="sidebar-content">
-              <SidebarCountersWidget />
-              <SidebarTodoList />
               {scanResult && (
                 <nav className="sidebar-view-navigation" aria-label="Study views">
                   <button type="button" className={`sidebar-view-button ${workspaceOpen ? "active" : ""}`}
@@ -840,6 +849,8 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                   </button>
                 </nav>
               )}
+              <SidebarCountersWidget />
+              <SidebarTodoList />
             </div>
           </aside>
         )}

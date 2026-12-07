@@ -31,9 +31,7 @@ interface SidebarAcademicWidgetProps {
   onToggleSidebar?: () => void;
 }
 
-export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({
-  onToggleSidebar,
-}) => {
+export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({ onToggleSidebar }) => {
   const [now, setNow] = useState<Date>(new Date());
   const [data, setData] = useState<AcademicData>(() => {
     const saved = localStorage.getItem(STORAGE_KEY);

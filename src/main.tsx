@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "@fontsource-variable/nunito";
 import App from "./App";
 import { ErrorPopupHost } from "./components/ErrorPopupHost";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
