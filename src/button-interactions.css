@@ -1,0 +1,17 @@
+:root {
+  --button-hover-surface: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="light"] {
+  --button-hover-surface: rgba(20, 50, 34, 0.08);
+}
+
+button:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--button-hover-surface) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+  transition: background-color 140ms ease !important;
+}
