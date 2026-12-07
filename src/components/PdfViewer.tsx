@@ -924,7 +924,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                 className="toolbar-btn expand-btn"
                 title="Expand sidebar"
               >
-                <FolderIcon size={14} /> <span>Files</span>
+                <SidebarToggleIcon size={14} /> <span>Files</span>
               </button>
             )}
             <button onClick={onClose} className="toolbar-btn toolbar-icon-action back-btn" title="Back to library (Esc)" aria-label="Back to library">
