@@ -69,6 +69,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [isVaultManagerOpen, setIsVaultManagerOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [quickSearchQuery, setQuickSearchQuery] = useState("");
   const [searchFolderTarget, setSearchFolderTarget] = useState<{ path: string } | null>(null);
   const [noteSearchTarget, setNoteSearchTarget] = useState<{ offset: number; query: string } | null>(null);
   const [cardSearchTarget, setCardSearchTarget] = useState<{ deckId: string; cardId: string } | null>(null);
@@ -605,6 +606,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       <QuickSearchModal
         key={vaultPath ?? "no-vault"}
         isOpen={isSearchOpen}
+        initialQuery={quickSearchQuery}
         onClose={() => setIsSearchOpen(false)}
         rootNodes={!loading && scanResult?.root_path === vaultPath ? scanResult.root_nodes : []}
         vaultRoot={vaultPath || ""}
@@ -808,15 +810,6 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           </div>
 
           <button
-            onClick={() => setIsSearchOpen(true)}
-            className="search-trigger-btn"
-            title="Quick Search (Ctrl+K)"
-            aria-label="Quick Search (Ctrl+K)"
-          >
-            <SearchIcon size={16} />
-          </button>
-
-          <button
             onClick={() => setIsSettingsOpen(true)}
             className="icon-btn secondary-icon-btn"
             title="Open Settings"
@@ -846,12 +839,32 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
             <BookIcon size={15} />
             <span>Flashcards</span>
           </button>
+          <form
+            className="app-subheader-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setIsSearchOpen(true);
+            }}
+          >
+            <input
+              type="search"
+              aria-label="Search vault and study materials"
+              placeholder="Search…"
+              value={quickSearchQuery}
+              onChange={(event) => setQuickSearchQuery(event.target.value)}
+              autoComplete="off"
+            />
+            <button type="submit" title="Search (Ctrl+K)" aria-label="Search">
+              <SearchIcon size={15} />
+            </button>
+          </form>
         </nav>
       )}
 
       <div className="app-workspace" onWheel={handleWorkspaceWheel}>
         {!isSidebarHidden && (
-          <aside className="app-sidebar">
+          <aside className="app-sidebar is-opening">
             <div className="sidebar-header">
               <SidebarAcademicWidget onToggleSidebar={() => setIsSidebarHidden(true)} />
             </div>

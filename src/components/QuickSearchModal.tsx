@@ -33,6 +33,7 @@ export type SearchScope = "all" | "titles" | "pdf-content" | "study";
 
 interface QuickSearchModalProps {
   isOpen: boolean;
+  initialQuery?: string;
   onClose: () => void;
   rootNodes: VaultNode[];
   vaultRoot: string;
@@ -43,6 +44,7 @@ interface QuickSearchModalProps {
 
 export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
   isOpen,
+  initialQuery = "",
   onClose,
   rootNodes,
   vaultRoot,
@@ -66,7 +68,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setQuery("");
+      setQuery(initialQuery);
       setSelectedIndex(0);
       setPdfContentResults([]);
       setStudyResults(null);
@@ -79,7 +81,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
         previousFocus?.focus();
       };
     }
-  }, [isOpen]);
+  }, [isOpen, initialQuery]);
 
   useEffect(() => {
     if (!isOpen) return;
