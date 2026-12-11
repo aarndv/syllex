@@ -28,7 +28,7 @@ export function ErrorPopupHost() {
   }, []);
 
   return createPortal(
-    <div className="syllex-error-stack" aria-label="Error messages">
+    <div className="syllex-error-stack" role="region" aria-label="Error messages">
       {notices.map(({ id, message, expanded }) => {
         const previewLimit = 96;
         const showMore = message.length > previewLimit;

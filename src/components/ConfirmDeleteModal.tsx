@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useRef } from "react";
 import { CloseIcon, RefreshIcon } from "./Icons";
+import { useDialogA11y } from "../utils/useDialogA11y";
 import "./ConfirmDeleteModal.css";
 
 interface ConfirmDeleteModalProps {
@@ -17,14 +18,35 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen,
+    onClose: onCancel,
+    containerRef: dialogRef,
+  });
+
   if (!isOpen) return null;
 
   return (
     <div className="delete-modal-backdrop" onClick={onCancel}>
-      <div className="delete-modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="delete-modal-card"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-delete-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="delete-modal-header">
-          <h3>Hide from Library</h3>
-          <button className="delete-modal-close-btn" onClick={onCancel}>
+          <h3 id="confirm-delete-title">Hide from Library</h3>
+          <button
+            type="button"
+            className="delete-modal-close-btn"
+            onClick={onCancel}
+            title="Close"
+            aria-label="Close dialog"
+          >
             <CloseIcon size={16} />
           </button>
         </div>
@@ -40,10 +62,10 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
         </div>
 
         <div className="delete-modal-footer">
-          <button className="secondary-btn" onClick={onCancel}>
+          <button type="button" className="secondary-btn" onClick={onCancel}>
             Cancel
           </button>
-          <button className="primary-btn delete-btn" onClick={onConfirm}>
+          <button type="button" className="primary-btn delete-btn" onClick={onConfirm}>
             Hide Item
           </button>
         </div>
@@ -60,7 +82,7 @@ interface UndoToastProps {
 
 export const UndoToast: React.FC<UndoToastProps> = ({ itemName, onUndo, onDismiss }) => {
   return (
-    <div className="undo-toast-bar">
+    <div className="undo-toast-bar" role="status" aria-live="polite">
       <div className="undo-toast-info">
         <span className="undo-toast-text">
           Hidden <strong>"{itemName}"</strong>
@@ -68,10 +90,16 @@ export const UndoToast: React.FC<UndoToastProps> = ({ itemName, onUndo, onDismis
         <span className="undo-timer-tag">6s window</span>
       </div>
       <div className="undo-toast-actions">
-        <button className="undo-action-btn" onClick={onUndo}>
+        <button type="button" className="undo-action-btn" onClick={onUndo}>
           <RefreshIcon size={14} /> Undo Hide
         </button>
-        <button className="undo-dismiss-btn" onClick={onDismiss} title="Dismiss">
+        <button
+          type="button"
+          className="undo-dismiss-btn"
+          onClick={onDismiss}
+          title="Dismiss"
+          aria-label="Dismiss notification"
+        >
           <CloseIcon size={14} />
         </button>
       </div>

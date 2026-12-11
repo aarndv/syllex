@@ -247,21 +247,24 @@ const FileTreeNode: React.FC<FileTreeNodeProps> = React.memo(({
         </div>
         <div className="tree-item-menu">
           <button type="button" className="tree-menu-trigger" tabIndex={-1}
+            title="More actions"
+            aria-haspopup="menu"
             aria-label={`Actions for ${node.name}`} aria-expanded={openMenuPath === node.relative_path}
             onClick={() => onToggleMenu(node.relative_path)}>…</button>
           {openMenuPath === node.relative_path && (
-            <div className="tree-menu-panel">
-              <button type="button" aria-label={`Change display name for ${node.name}`} onClick={() => {
+            <div className="tree-menu-panel" role="menu">
+              <button type="button" role="menuitem" aria-label={`Change display name for ${node.name}`} onClick={() => {
                 onCloseMenu(); onRenameItem(node.relative_path, isFolder, node.name);
               }}><PencilIcon size={13} /> Display name</button>
-              {isFolder && <button type="button" aria-label={`Add file to ${node.name}`} onClick={() => {
+              {isFolder && <button type="button" role="menuitem" aria-label={`Add file to ${node.name}`} onClick={() => {
                 onCloseMenu(); onAddFile(node.relative_path);
               }}><PlusIcon size={13} /> Add file to folder</button>}
               {!isFolder && format !== "MD" && onAddToWorkspace && <button type="button"
+                role="menuitem"
                 aria-label={`Add ${node.name} to workspace`} onClick={() => {
                   onCloseMenu(); onAddToWorkspace(node);
                 }}><PlusIcon size={13} /> Add to workspace</button>}
-              <button type="button" className="tree-menu-delete"
+              <button type="button" role="menuitem" className="tree-menu-delete"
                 aria-label={`Hide ${isFolder ? "folder" : "file"} ${node.name} from library`} onClick={() => {
                   onCloseMenu(); onRemoveItem(node.relative_path, isFolder);
                 }}><CloseIcon size={13} /> Hide {isFolder ? "folder" : "file"}</button>

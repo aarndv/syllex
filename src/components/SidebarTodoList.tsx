@@ -107,11 +107,12 @@ export const SidebarTodoList: React.FC = () => {
         <input
           type="text"
           className="todo-input"
-          placeholder="Add a new study task..."
+          placeholder="Add a new study task…"
+          aria-label="New study task"
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
         />
-        <button type="submit" className="todo-add-btn" title="Add Task">
+        <button type="submit" className="todo-add-btn" title="Add Task" aria-label="Add task">
           <PlusIcon size={14} />
         </button>
       </form>
@@ -129,7 +130,11 @@ export const SidebarTodoList: React.FC = () => {
                 className={`todo-item ${todo.completed ? "completed" : ""}`}
               >
                 {/* Checkbox box ONLY toggles completed */}
-                <span
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={todo.completed}
+                  aria-label={`Mark "${todo.text}" as ${todo.completed ? "incomplete" : "complete"}`}
                   className={`todo-checkbox ${todo.completed ? "checked" : ""}`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -138,13 +143,14 @@ export const SidebarTodoList: React.FC = () => {
                   title="Toggle Task Checkbox"
                 >
                   {todo.completed && <CheckIcon size={10} />}
-                </span>
+                </button>
 
                 {/* Task Text OR Inline Edit Input */}
                 {isEditing ? (
                   <input
                     type="text"
                     className="todo-edit-input"
+                    aria-label="Edit task title"
                     value={editingText}
                     autoFocus
                     onChange={(e) => setEditingText(e.target.value)}
@@ -155,13 +161,14 @@ export const SidebarTodoList: React.FC = () => {
                     }}
                   />
                 ) : (
-                  <span
+                  <button
+                    type="button"
                     className="todo-text"
                     onClick={() => handleStartEdit(todo)}
                     title="Click to edit task title"
                   >
                     {todo.text}
-                  </span>
+                  </button>
                 )}
 
                 <button
@@ -172,6 +179,7 @@ export const SidebarTodoList: React.FC = () => {
                   }}
                   className="todo-delete-btn"
                   title="Delete task"
+                  aria-label={`Delete task ${todo.text}`}
                 >
                   <CloseIcon size={12} />
                 </button>

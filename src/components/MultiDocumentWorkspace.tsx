@@ -10,7 +10,7 @@ import type { VaultNode } from "../types/vault";
 import type { WorkspacePaneState, WorkspaceState } from "../types/workspace";
 import { minimumLayoutSize, movePane, paneIds, paneRects, removePane, resizeSplit, splitDividers, type WorkspaceSide } from "../utils/workspaceLayout";
 import { toUserFacingError } from "../utils/userFacingError";
-import { ArrangeDrawerIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CloseIcon, ContinuousModeIcon, DuplicateIcon, ExpandIcon, FileIcon, FolderIcon, GripIcon, HighlighterIcon, PageModeIcon, PlusIcon, SettingsIcon } from "./Icons";
+import { ArrangeDrawerIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CloseIcon, ContinuousModeIcon, DuplicateIcon, EraserIcon, ExpandIcon, FileIcon, FolderIcon, GripIcon, HighlighterIcon, PageModeIcon, PlusIcon, ReadingRulerIcon, SettingsIcon } from "./Icons";
 import "./PdfViewer.css";
 import "./MultiDocumentWorkspace.css";
 
@@ -57,12 +57,16 @@ export function MultiDocumentWorkspace({
   const [moveTarget, setMoveTarget] = useState("");
   const [moveSide, setMoveSide] = useState<WorkspaceSide>("right");
   const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number } | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
   const [highlightRevisions, setHighlightRevisions] = useState<Record<string, number>>({});
   const dialogRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const pickerAnchorRef = useRef<HTMLDivElement>(null);
+  const dragPreviewRef = useRef<HTMLDivElement>(null);
+  const dragPointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const activeDividerCleanupRef = useRef<(() => void) | null>(null);
+  const activePaneDragCleanupRef = useRef<(() => void) | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const onCloseRef = useRef(onClose);
   const pickerOpenRef = useRef(pickerOpen);
@@ -131,8 +135,9 @@ export function MultiDocumentWorkspace({
         }
         else onCloseRef.current();
       } else if (event.key === "Tab") {
-        const controls = [...dialog.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), input:not(:disabled)")]
-          .filter((element) => element.offsetParent !== null);
+        const controls = [...dialog.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+        )].filter((element) => element.offsetParent !== null);
         if (!controls.length) return;
         const first = controls[0];
         const last = controls[controls.length - 1];
@@ -146,9 +151,29 @@ export function MultiDocumentWorkspace({
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      activeDividerCleanupRef.current?.();
+      activePaneDragCleanupRef.current?.();
       previousFocus?.focus();
     };
   }, []);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !pickerAnchorRef.current?.contains(event.target)) {
+        setPickerOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [pickerOpen]);
+
+  useEffect(() => {
+    if (draggedId && dragPreviewRef.current) {
+      const { x, y } = dragPointerPosRef.current;
+      dragPreviewRef.current.style.transform = `translate3d(${x + 14}px, ${y + 14}px, 0)`;
+    }
+  }, [draggedId]);
 
   useEffect(() => {
     if (!moveTargets.includes(moveTarget)) setMoveTarget(moveTargets[0] ?? "");
@@ -213,35 +238,75 @@ export function MultiDocumentWorkspace({
     const start = axis === "row" ? bounds.left + bounds.width * rect.left / 100 : bounds.top + bounds.height * rect.top / 100;
     const length = (axis === "row" ? bounds.width * rect.width : bounds.height * rect.height) / 100;
     if (length <= 0) return;
-    event.currentTarget.focus();
-    event.currentTarget.setPointerCapture(event.pointerId);
     const handle = event.currentTarget;
-    const originalPosition = axis === "row" ? handle.style.left : handle.style.top;
+    const pointerId = event.pointerId;
+    handle.focus();
+    try { handle.setPointerCapture(pointerId); } catch { /* ignore */ }
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = axis === "row" ? "col-resize" : "row-resize";
+    document.body.style.userSelect = "none";
+
     const ratioAt = (pointer: PointerEvent) => Math.max(0.15, Math.min(0.85,
       ((axis === "row" ? pointer.clientX : pointer.clientY) - start) / length));
     handle.classList.add("dragging");
-    const positionHandle = (ratio: number) => {
-      const position = (axis === "row" ? rect.left + rect.width * ratio : rect.top + rect.height * ratio);
-      if (axis === "row") handle.style.left = `${position}%`;
-      else handle.style.top = `${position}%`;
-    };
-    const move = (pointer: PointerEvent) => positionHandle(ratioAt(pointer));
-    const finish = (pointer: PointerEvent) => {
-      if (pointer.type === "pointerup") {
-        const ratio = ratioAt(pointer);
-        positionHandle(ratio);
-        setDividerRatio(path, ratio);
+
+    let rafId: number | null = null;
+    let pendingRatio: number | null = null;
+    const flushRatio = () => {
+      rafId = null;
+      if (pendingRatio !== null) {
+        setDividerRatio(path, pendingRatio);
       }
-      else if (axis === "row") handle.style.left = originalPosition;
-      else handle.style.top = originalPosition;
+    };
+
+    const move = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== pointerId) return;
+      pendingRatio = ratioAt(pointer);
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(flushRatio);
+      }
+    };
+
+    const cleanup = () => {
       handle.classList.remove("dragging");
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", finish);
       handle.removeEventListener("pointercancel", finish);
+      window.removeEventListener("pointerup", finish);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      try {
+        if (handle.hasPointerCapture(pointerId)) {
+          handle.releasePointerCapture(pointerId);
+        }
+      } catch { /* ignore */ }
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      activeDividerCleanupRef.current = null;
     };
+
+    const finish = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== pointerId) return;
+      if (pointer.type === "pointerup") {
+        pendingRatio = ratioAt(pointer);
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        setDividerRatio(path, pendingRatio);
+      }
+      cleanup();
+    };
+
+    activeDividerCleanupRef.current = cleanup;
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
+    window.addEventListener("pointerup", finish);
   }
 
   function updatePane(id: string, patch: Partial<WorkspacePaneState>) {
@@ -272,28 +337,63 @@ export function MultiDocumentWorkspace({
     event.preventDefault();
     const { clientX, clientY, pointerId } = event;
     let started = false;
+    let prevCursor = "";
+    let prevUserSelect = "";
+    let rafId: number | null = null;
+    dragPointerPosRef.current = { x: clientX, y: clientY };
+
+    const updatePreviewTransform = () => {
+      rafId = null;
+      if (dragPreviewRef.current) {
+        const { x, y } = dragPointerPosRef.current;
+        dragPreviewRef.current.style.transform = `translate3d(${x + 14}px, ${y + 14}px, 0)`;
+      }
+    };
+
     const move = (next: PointerEvent) => {
       if (next.pointerId !== pointerId) return;
+      dragPointerPosRef.current = { x: next.clientX, y: next.clientY };
       if (!started && Math.hypot(next.clientX - clientX, next.clientY - clientY) > 5) {
         started = true;
+        prevCursor = document.body.style.cursor;
+        prevUserSelect = document.body.style.userSelect;
+        document.body.style.cursor = "grabbing";
+        document.body.style.userSelect = "none";
         setDraggedId(id);
       }
-      if (started) setDragPreview({ id, x: next.clientX, y: next.clientY });
+      if (started && rafId === null) {
+        rafId = window.requestAnimationFrame(updatePreviewTransform);
+      }
     };
-    const finish = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return;
+
+    const cleanup = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (started) {
+        document.body.style.cursor = prevCursor;
+        document.body.style.userSelect = prevUserSelect;
+      }
+      setDraggedId(null);
+      activePaneDragCleanupRef.current = null;
+    };
+
+    const finish = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
       if (started && next.type === "pointerup") {
         const zone = document.elementFromPoint(next.clientX, next.clientY)?.closest<HTMLElement>(".workspace-drop-zone");
         const target = zone?.dataset.paneId;
         const side = zone?.dataset.side as WorkspaceSide | undefined;
         if (target && side && target !== id) arrange(id, target, side);
       }
-      setDraggedId(null);
-      setDragPreview(null);
+      cleanup();
     };
+
+    activePaneDragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", finish);
@@ -344,7 +444,7 @@ export function MultiDocumentWorkspace({
               {SIDES.map((side) => <option key={side.value} value={side.value}>{side.label}</option>)}
             </select>
           </label>
-          <div className="workspace-picker-anchor">
+          <div className="workspace-picker-anchor" ref={pickerAnchorRef}>
             <button type="button" className="workspace-toolbar-btn workspace-icon-toolbar-btn workspace-add-module-btn"
               aria-label="Add module" title="Add module"
               onClick={() => setPickerOpen((open) => !open)} aria-expanded={pickerOpen} aria-controls="workspace-module-picker">
@@ -385,7 +485,7 @@ export function MultiDocumentWorkspace({
                 </button>)}
                 <button type="button" className="workspace-highlight-icon-btn" aria-label="Erase highlights" title="Erase highlights"
                   aria-pressed={selectedPane.erasingHighlights}
-                  onClick={() => updatePane(selectedPane.id, { erasingHighlights: true })}><CloseIcon size={15} /></button>
+                  onClick={() => updatePane(selectedPane.id, { erasingHighlights: true })}><EraserIcon size={14} /></button>
               </div>
               <button type="button" className="workspace-highlight-icon-btn workspace-highlight-done" aria-label="Done highlighting" title="Done"
                 onClick={() => updatePane(selectedPane.id, { highlightEnabled: false, erasingHighlights: false })}><CheckIcon size={16} /></button>
@@ -432,9 +532,27 @@ export function MultiDocumentWorkspace({
           style={divider.axis === "row" ? { left: `${position}%`, top: `${divider.rect.top}%`, height: `${divider.rect.height}%` }
             : { top: `${position}%`, left: `${divider.rect.left}%`, width: `${divider.rect.width}%` }}
           onPointerDown={(event) => dragDivider(event, divider.path, divider.axis, divider.rect)}
+          onDoubleClick={() => setDividerRatio(divider.path, 0.5)}
+          title="Drag to resize views (double-click to reset)"
           onKeyDown={(event) => {
-            const change = divider.axis === "row" ? (event.key === "ArrowRight" ? 0.05 : event.key === "ArrowLeft" ? -0.05 : 0)
-              : (event.key === "ArrowDown" ? 0.05 : event.key === "ArrowUp" ? -0.05 : 0);
+            if (event.key === "Home") {
+              event.preventDefault();
+              setDividerRatio(divider.path, 0.15);
+              return;
+            }
+            if (event.key === "End") {
+              event.preventDefault();
+              setDividerRatio(divider.path, 0.85);
+              return;
+            }
+            if (event.key === "Enter") {
+              event.preventDefault();
+              setDividerRatio(divider.path, 0.5);
+              return;
+            }
+            const step = event.shiftKey ? 0.1 : 0.05;
+            const change = divider.axis === "row" ? (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0)
+              : (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0);
             if (change) { event.preventDefault(); setDividerRatio(divider.path, divider.ratio + change); }
           }} />;
       })}</div> : <div className="workspace-empty">
@@ -443,10 +561,10 @@ export function MultiDocumentWorkspace({
         <button type="button" className="workspace-toolbar-btn" onClick={() => setPickerOpen(true)}>Choose a module</button>
       </div>}
     </div>
-    {dragPreview && state.panes[dragPreview.id] && <div className="workspace-pane-drag-preview"
-      style={{ left: dragPreview.x, top: dragPreview.y }} aria-hidden="true">
-      <strong>{state.panes[dragPreview.id].node.name}</strong>
-      <div className="workspace-pane-drag-preview-page"><span>p{state.panes[dragPreview.id].page}</span></div>
+    {draggedId && state.panes[draggedId] && <div ref={dragPreviewRef} className="workspace-pane-drag-preview"
+      aria-hidden="true">
+      <strong>{state.panes[draggedId].node.name}</strong>
+      <div className="workspace-pane-drag-preview-page"><span>p{state.panes[draggedId].page}</span></div>
     </div>}
   </div>;
 }
@@ -472,6 +590,7 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [loading, setLoading] = useState(true);
+  const [retryVersion, setRetryVersion] = useState(0);
   const [error, setError] = useErrorState();
   const [, setHighlightError] = useErrorState();
   const [highlightToast, setHighlightToast] = useState<{ kind: "saved" | "erased"; highlight: Highlight } | null>(null);
@@ -541,7 +660,7 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
     }
     void load();
     return () => { active = false; void task?.destroy(); };
-  }, [vaultRoot, pane.node.relative_path]);
+  }, [vaultRoot, pane.node.relative_path, retryVersion]);
 
   useEffect(() => {
     let active = true;
@@ -664,10 +783,10 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
   return <section className={`workspace-pane ${selected ? "selected" : ""}`} onPointerDown={onSelect} onFocusCapture={onSelect} aria-label={`View of ${pane.node.name}`}>
     <header className="workspace-pane-header">
       <div className="workspace-pane-identity">
-        <span className="workspace-drag-handle" onPointerDown={onDragHandlePointerDown}
+        <button type="button" className="workspace-drag-handle" onPointerDown={onDragHandlePointerDown}
           title="Drag onto an edge of another view" aria-label={`Drag ${pane.node.name} to arrange`}>
           <GripIcon size={16} />
-        </span>
+        </button>
         <strong title={pane.node.name}>{pane.node.name}</strong>
       </div>
       <div className="workspace-pane-controls" role="group" aria-label={`Reading controls for ${pane.node.name}`}>
@@ -695,7 +814,7 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
             onClick={() => { setOptionsOpen((open) => optionsSection === "view" ? !open : true); setOptionsSection("view"); }}>…</button>}
           <button type="button" onClick={() => { setReadingRulerEnabled((enabled) => !enabled); setOptionsOpen(false); }}
             aria-pressed={readingRulerEnabled} aria-label={`Reading ruler for ${pane.node.name}`}
-            title="Toggle reading ruler" disabled={loading || !!error || !pdfDoc}>▰</button>
+            title="Toggle reading ruler" disabled={loading || !!error || !pdfDoc}><ReadingRulerIcon size={15} /></button>
           <button type="button" ref={rulerSettingsButtonRef} aria-label={`Customize reading ruler for ${pane.node.name}`}
             aria-expanded={optionsOpen && optionsSection === "ruler"} title="Customize reading ruler"
             disabled={loading || !!error || !pdfDoc}
@@ -731,7 +850,10 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
         </div>}
       </div>}
       {loading && <p className="workspace-pane-message" role="status">Loading module…</p>}
-      {error && <p className="workspace-pane-message">Module unavailable. Try reopening this view.</p>}
+      {error && <div className="workspace-pane-message error" role="alert">
+        <p>Module unavailable: {error}</p>
+        <button type="button" className="workspace-toolbar-btn" onClick={() => setRetryVersion((value) => value + 1)}>Retry</button>
+      </div>}
       {selected && highlights.some((item) => item.page_number === pane.page && item.comment) &&
         <aside className="workspace-highlight-comments" aria-label={`Highlight comments on page ${pane.page}`}>
           <strong>Comments on page {pane.page}</strong>

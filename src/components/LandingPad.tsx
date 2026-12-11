@@ -76,7 +76,7 @@ export const LandingPad: React.FC<LandingPadProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't intercept if an input or modal is focused or settings menu is open
-      if (isSettingsMenuOpen) return;
+      if (isSettingsMenuOpen || document.querySelector('[role="dialog"], [role="alertdialog"], .modal-backdrop')) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -152,28 +152,40 @@ export const LandingPad: React.FC<LandingPadProps> = ({
               </button>
             </div>
           ) : vaultPath ? (
-            <div className="landing-vault-active" title={vaultPath}>
-              <button type="button" className="landing-vault-icon" onClick={onOpenVaultManager} title="Manage vaults" aria-label="Manage vaults">
+            <button
+              type="button"
+              className="landing-vault-active landing-vault-trigger"
+              onClick={onOpenVaultManager}
+              title={`Manage vaults — ${vaultPath}`}
+              aria-label={`Manage vaults: ${vaultName}`}
+            >
+              <span className="landing-vault-icon" aria-hidden="true">
                 <FolderIcon size={18} />
-              </button>
-              <div className="landing-vault-text-group">
+              </span>
+              <span className="landing-vault-text-group">
                 <span className="landing-vault-name">{vaultName}</span>
                 {statsSummary && (
                   <span className="landing-vault-stats">{statsSummary}</span>
                 )}
-              </div>
-            </div>
+              </span>
+            </button>
           ) : (
-            <div className="landing-vault-unselected">
-              <div className="landing-vault-unselected-label">
-                <button type="button" className="landing-vault-icon unconfigured" onClick={onOpenVaultManager} title="Select or create a study vault" aria-label="Select or create a study vault">
+            <button
+              type="button"
+              className="landing-vault-unselected landing-vault-trigger"
+              onClick={onOpenVaultManager}
+              title="Select or create a study vault"
+              aria-label="Select or create a study vault"
+            >
+              <span className="landing-vault-unselected-label">
+                <span className="landing-vault-icon unconfigured" aria-hidden="true">
                   <FolderIcon size={18} />
-                </button>
+                </span>
                 <span className="landing-vault-unselected-text">
                   No active vault loaded
                 </span>
-              </div>
-            </div>
+              </span>
+            </button>
           )}
         </div>
 

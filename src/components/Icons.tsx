@@ -573,6 +573,7 @@ export const FitWidthIcon: React.FC<IconProps> = ({ className = "", size = 16, c
     strokeLinecap="round"
     strokeLinejoin="round"
     className={`inline-icon ${className}`}
+    aria-hidden="true"
   >
     <path d="M3 5v14" />
     <path d="M21 5v14" />
@@ -581,6 +582,66 @@ export const FitWidthIcon: React.FC<IconProps> = ({ className = "", size = 16, c
     <polyline points="9 9 6 12 9 15" />
   </svg>
 );
+
+export const EraserIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`inline-icon ${className}`}
+    aria-hidden="true"
+  >
+    <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
+    <path d="M22 21H7" />
+    <path d="m5 11 9 9" />
+  </svg>
+);
+
+export const NoteIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`inline-icon ${className}`}
+    aria-hidden="true"
+  >
+    <path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z" />
+    <path d="M15 3v6h6" />
+    <path d="M8 13h8" />
+    <path d="M8 17h5" />
+  </svg>
+);
+
+export const ReadingRulerIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`inline-icon ${className}`}
+    aria-hidden="true"
+  >
+    <line x1="4" y1="5" x2="18" y2="5" opacity="0.55" />
+    <rect x="2" y="9" width="20" height="6" rx="1.5" fill={color} fillOpacity="0.2" />
+    <line x1="6" y1="12" x2="18" y2="12" />
+    <line x1="4" y1="19" x2="15" y2="19" opacity="0.55" />
+  </svg>
+);
+
 
 
 

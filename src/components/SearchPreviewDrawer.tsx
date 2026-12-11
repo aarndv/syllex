@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useRef } from "react";
 import { SearchResultItem } from "./QuickSearchModal";
 import { CloseIcon, FileIcon, FolderIcon, BookIcon, ShelfIcon } from "./Icons";
+import { useDialogA11y } from "../utils/useDialogA11y";
 import "./SearchPreviewDrawer.css";
 
 interface SearchPreviewDrawerProps {
@@ -16,6 +17,14 @@ export const SearchPreviewDrawer: React.FC<SearchPreviewDrawerProps> = ({
   onOpenItem,
   onLocateOnBookshelf,
 }) => {
+  const drawerRef = useRef<HTMLElement>(null);
+
+  useDialogA11y({
+    isOpen: Boolean(item),
+    onClose,
+    containerRef: drawerRef,
+  });
+
   if (!item) return null;
 
   const { node, parentPath } = item;
@@ -37,13 +46,26 @@ export const SearchPreviewDrawer: React.FC<SearchPreviewDrawerProps> = ({
 
   return (
     <div className="search-preview-drawer-backdrop" onClick={onClose}>
-      <aside className="search-preview-drawer" onClick={(e) => e.stopPropagation()}>
+      <aside
+        ref={drawerRef}
+        className="search-preview-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="search-preview-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="preview-drawer-header">
           <div className="header-type-group">
             <span className={`drawer-type-badge ${fileTypeBadgeClass}`}>{fileTypeLabel}</span>
             <span className="drawer-header-subtitle">Item Details & Preview</span>
           </div>
-          <button className="drawer-close-btn" onClick={onClose} title="Close preview">
+          <button
+            type="button"
+            className="drawer-close-btn"
+            onClick={onClose}
+            title="Close preview"
+            aria-label="Close preview"
+          >
             <CloseIcon size={18} />
           </button>
         </div>
@@ -59,7 +81,7 @@ export const SearchPreviewDrawer: React.FC<SearchPreviewDrawerProps> = ({
                 <FileIcon size={32} />
               )}
             </div>
-            <h3 className="hero-title">{node.name}</h3>
+            <h3 id="search-preview-title" className="hero-title">{node.name}</h3>
             <p className="hero-path-text">{parentPath}</p>
           </div>
 
@@ -91,7 +113,7 @@ export const SearchPreviewDrawer: React.FC<SearchPreviewDrawerProps> = ({
             <div className="meta-section">
               <h4 className="meta-section-title">MATCHED TEXT IN DOCUMENT</h4>
               <div className="preview-content-box">
-                <p className="preview-text" style={{ fontStyle: "italic", color: "#6ee7b7" }}>
+                <p className="preview-text preview-snippet-quote">
                   "{item.snippet}"
                 </p>
               </div>
@@ -145,10 +167,13 @@ export const SearchPreviewDrawer: React.FC<SearchPreviewDrawerProps> = ({
         </div>
 
         <div className="preview-drawer-footer">
-          <button className="primary-btn drawer-action-btn" onClick={() => onOpenItem(item)}>
-            <FileIcon size={16} /> Open Document {item.targetPage ? `(Page ${item.targetPage})` : ""}
+          <button type="button" className="primary-btn drawer-action-btn" onClick={() => onOpenItem(item)}>
+            {node.node_type === "Folder" ? <FolderIcon size={16} /> : <FileIcon size={16} />}
+            {node.node_type === "Folder"
+              ? "Open Folder"
+              : `Open Document${item.targetPage ? ` (Page ${item.targetPage})` : ""}`}
           </button>
-          <button className="secondary-btn drawer-action-btn" onClick={() => onLocateOnBookshelf(item)}>
+          <button type="button" className="secondary-btn drawer-action-btn" onClick={() => onLocateOnBookshelf(item)}>
             <ShelfIcon size={16} /> Locate on Bookshelf
           </button>
         </div>

@@ -61,6 +61,7 @@
 .vault-manager-body {
   padding: 1.25rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -172,6 +173,7 @@
   gap: 0.5rem;
   max-height: 200px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 0.25rem;
 }
 
@@ -179,12 +181,16 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  font: inherit;
   padding: 0.65rem 0.85rem;
   background-color: #ffffff;
   border: 1px solid #e2d9c8;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .subvault-item:hover {
@@ -201,20 +207,39 @@
 .subvault-info {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 .subvault-name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
   font-size: 0.9rem;
   font-weight: 600;
   color: #1b3627;
 }
 
+.subvault-name .inline-icon {
+  flex-shrink: 0;
+}
+
+.subvault-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .subvault-count {
   font-size: 0.75rem;
   color: #737373;
+  font-variant-numeric: tabular-nums;
 }
 
 .subvault-open-btn {
+  flex-shrink: 0;
   background-color: #1b3627;
   color: #ffffff;
   border: none;
@@ -222,7 +247,6 @@
   border-radius: 4px;
   font-size: 0.75rem;
   font-weight: 600;
-  cursor: pointer;
 }
 
 .subvault-open-btn.current {
@@ -240,55 +264,62 @@
 }
 
 /* Dark Mode Styles */
-@media (prefers-color-scheme: dark) {
-  .vault-manager-card {
-    background-color: #142a1d;
-    border-color: #264a34;
-    border-top-color: #264a34;
-  }
+html[data-theme="dark"] .vault-manager-card {
+  background-color: #142a1d;
+  border-color: #264a34;
+  border-top-color: #264a34;
+}
 
-  .vault-manager-header {
-    background-color: #1b3627;
-    border-bottom-color: #264a34;
-  }
+html[data-theme="dark"] .vault-manager-header {
+  background-color: #1b3627;
+  border-bottom-color: #264a34;
+}
 
-  .vault-manager-header h2,
-  .manager-section h3,
-  .subvault-name {
-    color: #fbf9f4;
-  }
+html[data-theme="dark"] .vault-manager-header h2,
+html[data-theme="dark"] .manager-section h3,
+html[data-theme="dark"] .subvault-name {
+  color: #fbf9f4;
+}
 
-  .default-folder-text-btn {
-    color: #e2f0d9;
-  }
+html[data-theme="dark"] .vault-manager-card .modal-close-btn {
+  color: rgba(255, 255, 255, 0.72);
+}
 
-  .default-folder-text-btn:hover {
-    color: #ffffff;
-  }
+html[data-theme="dark"] .vault-manager-card .modal-close-btn:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
 
-  .default-path-box {
-    background-color: #1b3627;
-    border-color: #264a34;
-    color: #e2e8f0;
-  }
+html[data-theme="dark"] .default-folder-text-btn {
+  color: #e2f0d9;
+}
 
-  .subvault-item {
-    background-color: #1b3627;
-    border-color: #264a34;
-  }
+html[data-theme="dark"] .default-folder-text-btn:hover {
+  color: #ffffff;
+}
 
-  .subvault-item:hover {
-    background-color: #264a34;
-  }
+html[data-theme="dark"] .default-path-box {
+  background-color: #1b3627;
+  border-color: #264a34;
+  color: #e2e8f0;
+}
 
-  .subvault-item.active {
-    background-color: #264a34;
-    border-color: #3d684e;
-  }
+html[data-theme="dark"] .subvault-item {
+  background-color: #1b3627;
+  border-color: #264a34;
+}
 
-  .subvault-count,
-  .loading-subtext,
-  .empty-subtext {
-    color: #a3a3a3;
-  }
+html[data-theme="dark"] .subvault-item:hover {
+  background-color: #264a34;
+}
+
+html[data-theme="dark"] .subvault-item.active {
+  background-color: #264a34;
+  border-color: #3d684e;
+}
+
+html[data-theme="dark"] .subvault-count,
+html[data-theme="dark"] .loading-subtext,
+html[data-theme="dark"] .empty-subtext {
+  color: #a3a3a3;
 }

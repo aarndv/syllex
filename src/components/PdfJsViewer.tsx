@@ -122,7 +122,8 @@ export function PdfJsViewer({
 }: PdfJsViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rulerRef = useRef<HTMLDivElement | null>(null);
-  const rulerDragRef = useRef<{ pointerId: number; offset: number } | null>(null);
+  const rulerYRef = useRef<number>(200);
+  const rulerDragRef = useRef<{ pointerId: number; offset: number; shellTop: number; shellHeight: number } | null>(null);
   const viewerElementRef = useRef<HTMLDivElement | null>(null);
   const viewerRef = useRef<PDFViewer | null>(null);
   const currentPageRef = useRef(currentPage);
@@ -389,7 +390,8 @@ export function PdfJsViewer({
       const target = [...(viewerElementRef.current?.querySelectorAll<HTMLElement>(".syllex-highlight") || [])]
         .find((element) => element.dataset.highlightId === focusHighlight.id);
       if (target) {
-        target.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+        const prefersReducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({ block: "center", inline: "nearest", behavior: prefersReducedMotion ? "auto" : "smooth" });
       } else if (++attempts < 60) {
         frame = requestAnimationFrame(focus);
       }
@@ -488,41 +490,86 @@ export function PdfJsViewer({
     };
   }, []);
 
+  const setRulerY = (nextY: number, shellHeight?: number) => {
+    const ruler = rulerRef.current;
+    if (!ruler) return;
+    const height = shellHeight ?? ruler.parentElement?.clientHeight ?? 0;
+    const minY = 14;
+    const maxY = Math.max(minY, height - 14);
+    const clamped = Math.max(minY, Math.min(maxY, nextY));
+    rulerYRef.current = clamped;
+    ruler.style.transform = `translate3d(0, ${clamped}px, 0)`;
+  };
+
+  useEffect(() => {
+    if (!readingRulerEnabled) return;
+    const ruler = rulerRef.current;
+    const shell = ruler?.parentElement;
+    if (!ruler || !shell) return;
+    setRulerY(Math.round(shell.clientHeight * 0.45), shell.clientHeight);
+  }, [readingRulerEnabled]);
+
   return (
     <div className={`pdfjs-viewer-shell mode-${viewMode} ${highlightEnabled ? (erasingHighlights ? "highlight-eraser-active" : "highlight-tool-active") : ""}`}
       style={sidebarVisible ? { [sidebarDock]: `${sidebarWidth}px` } : undefined}>
       <div ref={containerRef} className="pdfjs-viewer-container"
         onPointerMove={readingRulerEnabled && !readingRulerDragMode ? (event) => {
-          const ruler = rulerRef.current;
-          if (!ruler) return;
-          ruler.style.top = `${event.clientY - event.currentTarget.getBoundingClientRect().top}px`;
+          const rect = event.currentTarget.getBoundingClientRect();
+          setRulerY(event.clientY - rect.top, rect.height);
         } : undefined}>
         <div ref={viewerElementRef} className="pdfViewer" />
       </div>
       {readingRulerEnabled && <div ref={rulerRef} className="pdf-reading-ruler"
-        style={{ height: readingRulerHeight, backgroundColor: `${readingRulerColor}${Math.round(readingRulerOpacity * 255 / 100).toString(16).padStart(2, "0")}`, borderTopColor: readingRulerColor }}>
-        {readingRulerDragMode && <div className="pdf-reading-ruler-handle" role="button" tabIndex={0}
-          aria-label="Move reading ruler. Drag or use arrow keys"
-          title="Drag to move ruler"
+        style={{ height: readingRulerHeight, backgroundColor: `${readingRulerColor}${Math.round(readingRulerOpacity * 255 / 100).toString(16).padStart(2, "0")}`, borderTopColor: readingRulerColor, transform: `translate3d(0, ${rulerYRef.current}px, 0)` }}>
+        {readingRulerDragMode && <button type="button" className="pdf-reading-ruler-handle"
+          aria-label="Move reading ruler. Drag or use arrow keys (Shift for larger steps)"
+          title="Drag to move ruler (Arrow keys / Shift+Arrow)"
           onPointerDown={(event) => {
+            const ruler = rulerRef.current;
+            const shell = ruler?.parentElement;
+            if (!ruler || !shell) return;
             event.preventDefault();
-            rulerDragRef.current = { pointerId: event.pointerId, offset: event.clientY - rulerRef.current!.getBoundingClientRect().top };
-            event.currentTarget.setPointerCapture(event.pointerId);
+            const shellRect = shell.getBoundingClientRect();
+            const rulerRect = ruler.getBoundingClientRect();
+            rulerDragRef.current = {
+              pointerId: event.pointerId,
+              offset: event.clientY - rulerRect.top,
+              shellTop: shellRect.top,
+              shellHeight: shellRect.height,
+            };
+            try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ignore */ }
           }}
           onPointerMove={(event) => {
-            if (rulerDragRef.current?.pointerId !== event.pointerId || !rulerRef.current) return;
-            const shell = rulerRef.current.parentElement;
-            if (!shell) return;
-            rulerRef.current.style.top = `${Math.max(0, Math.min(shell.clientHeight, event.clientY - shell.getBoundingClientRect().top - rulerDragRef.current.offset))}px`;
+            const drag = rulerDragRef.current;
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            setRulerY(event.clientY - drag.shellTop - drag.offset, drag.shellHeight);
           }}
-          onPointerUp={() => { rulerDragRef.current = null; }}
-          onPointerCancel={() => { rulerDragRef.current = null; }}
+          onPointerUp={(event) => {
+            if (rulerDragRef.current?.pointerId === event.pointerId) {
+              try {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }
+              } catch { /* ignore */ }
+              rulerDragRef.current = null;
+            }
+          }}
+          onPointerCancel={(event) => {
+            if (rulerDragRef.current?.pointerId === event.pointerId) {
+              try {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }
+              } catch { /* ignore */ }
+              rulerDragRef.current = null;
+            }
+          }}
           onKeyDown={(event) => {
-            if (!rulerRef.current || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
-            const current = rulerRef.current.offsetTop;
-            rulerRef.current.style.top = `${Math.max(0, Math.min(rulerRef.current.parentElement?.clientHeight ?? current, current + (event.key === "ArrowUp" ? -8 : 8)))}px`;
-          }}>↕</div>}
+            const step = event.shiftKey ? 32 : 8;
+            setRulerY(rulerYRef.current + (event.key === "ArrowUp" ? -step : step));
+          }}>↕</button>}
       </div>}
     </div>
   );

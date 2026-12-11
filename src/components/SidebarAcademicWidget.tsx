@@ -126,7 +126,9 @@ export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({ on
             <div className="tracker-label-row">
               <span className="tracker-name">Days to Midterms</span>
               <span className={`tracker-value ${daysToMidterms !== null ? "bold" : "unconfigured"}`}>
-                {daysToMidterms !== null ? `${daysToMidterms} days` : "Configure in Settings"}
+                {daysToMidterms !== null
+                  ? `${daysToMidterms} ${daysToMidterms === 1 ? "day" : "days"}`
+                  : "Configure in Settings"}
               </span>
             </div>
           </div>
@@ -138,7 +140,9 @@ export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({ on
             <div className="tracker-label-row">
               <span className="tracker-name">Days to Finals</span>
               <span className={`tracker-value ${daysToFinals !== null ? "bold" : "unconfigured"}`}>
-                {daysToFinals !== null ? `${daysToFinals} days` : "Configure in Settings"}
+                {daysToFinals !== null
+                  ? `${daysToFinals} ${daysToFinals === 1 ? "day" : "days"}`
+                  : "Configure in Settings"}
               </span>
             </div>
           </div>
@@ -153,7 +157,14 @@ export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({ on
                 {trimesterPercent !== null ? `${trimesterPercent}%` : "Configure in Settings"}
               </span>
             </div>
-            <div className="tracker-progress-bg">
+            <div
+              className="tracker-progress-bg"
+              role="progressbar"
+              aria-label="Trimester Progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={trimesterPercent ?? 0}
+            >
               <div
                 className="tracker-progress-fill"
                 style={{ width: `${trimesterPercent ?? 0}%` }}
@@ -168,7 +179,14 @@ export const SidebarAcademicWidget: React.FC<SidebarAcademicWidgetProps> = ({ on
             <span className="tracker-name">{now.getFullYear()} Progress</span>
             <span className="tracker-value">{yearPercent}%</span>
           </div>
-          <div className="tracker-progress-bg year-progress">
+          <div
+            className="tracker-progress-bg year-progress"
+            role="progressbar"
+            aria-label={`${now.getFullYear()} Progress`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={yearPercent}
+          >
             <div
               className="tracker-progress-fill year"
               style={{ width: `${yearPercent}%` }}

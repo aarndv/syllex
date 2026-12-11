@@ -6,12 +6,12 @@ html[data-theme="light"] {
   --button-hover-surface: rgba(20, 50, 34, 0.08);
 }
 
-button:hover:not(:disabled):not([aria-disabled="true"]):not(.no-hover-highlight) {
-  background-color: var(--button-hover-surface) !important;
-  background-image: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  filter: none !important;
-  transform: none !important;
-  transition: background-color 140ms ease !important;
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--app-focus-ring, #8ebc95);
+  outline-offset: 2px;
 }

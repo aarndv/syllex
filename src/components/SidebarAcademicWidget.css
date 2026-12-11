@@ -30,9 +30,9 @@
 
 .sidebar-clock-row .sidebar-toggle-btn {
   box-sizing: border-box;
-  width: 1.5rem;
+  width: 2rem;
   height: var(--sidebar-clock-height);
-  flex: 0 0 1.5rem;
+  flex: 0 0 2rem;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -40,6 +40,12 @@
   color: rgba(255, 255, 255, 0.82);
   justify-content: center;
   box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-clock-row .sidebar-toggle-btn:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .clock-time-display {
@@ -48,6 +54,7 @@
   gap: 0.45rem;
   color: #ffffff;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -112,12 +119,16 @@
   border-radius: 4px;
   font-size: 0.8rem;
   font-family: inherit;
-  outline: none;
 }
 
 .form-field input:focus {
   border-color: var(--app-focus-ring);
   background-color: rgba(255, 255, 255, 0.15);
+}
+
+.form-field input:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 1px;
 }
 
 /* Academic Trackers List */
@@ -156,6 +167,7 @@
 .tracker-value {
   color: #ffffff;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.7rem;
   margin-left: auto;
   text-align: right;
@@ -230,6 +242,11 @@ html[data-theme="light"] .sidebar-clock-row .sidebar-toggle-btn {
   color: #143222;
 }
 
+html[data-theme="light"] .sidebar-clock-row .sidebar-toggle-btn:hover {
+  background-color: rgba(20, 50, 34, 0.1);
+  color: #0b1d14;
+}
+
 html[data-theme="light"] .academic-edit-popover {
   background-color: #fbf9f4;
   border-color: #143222;
@@ -272,5 +289,13 @@ html[data-theme="light"] .tracker-value.unconfigured {
 html[data-theme="light"] .tracker-progress-bg {
   background-color: #e4ddd0;
   border-color: #143222;
+}
+
+html[data-theme="light"] .tracker-progress-fill.year {
+  background-color: #143222;
+}
+
+html[data-theme="light"] .year-progress-tick {
+  background-color: #fbf9f4;
 }
 

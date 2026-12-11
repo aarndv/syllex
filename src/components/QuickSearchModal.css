@@ -37,6 +37,12 @@
   box-shadow: 0 24px 70px rgba(4, 18, 10, 0.34);
 }
 
+html[data-theme="light"] .quick-search-modal-card {
+  --search-surface: #fbf9f4;
+  background-color: #fbf9f4;
+  color-scheme: light;
+}
+
 html[data-theme="dark"] .quick-search-modal-card {
   --search-surface: #16271c;
   --search-panel: #1c3224;
@@ -69,7 +75,7 @@ html[data-theme="dark"] .quick-search-modal-card {
 .quick-search-heading-row h2 {
   margin: 0;
   color: var(--search-text);
-  font-family: Georgia, serif;
+  font-family: var(--app-font-family);
   font-size: 1.3rem;
   line-height: 1.25;
 }
@@ -205,6 +211,7 @@ html[data-theme="dark"] .quick-search-modal-card {
   max-height: 52vh;
   padding: 1rem 1.5rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--search-surface);
 }
 
@@ -361,3 +368,10 @@ html[data-theme="dark"] .quick-search-modal-card {
   .quick-search-footer { padding: 0.75rem 1.1rem; }
 }
 .search-result-item.study-result { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-search-backdrop,
+  .scanning-dot {
+    animation: none;
+  }
+}
