@@ -1059,11 +1059,17 @@ html[data-theme="light"] .sidebar-content::-webkit-scrollbar-thumb:hover {
 }
 
 .tree-card-vault-path .path-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
   font-size: 0.95rem;
   opacity: 0.75;
 }
 
 .tree-card-vault-path .path-text {
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
