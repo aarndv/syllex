@@ -917,7 +917,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               <button
                 type="button"
                 onClick={handleClearVault}
-                className="icon-btn close-icon-btn"
+                className="icon-btn secondary-icon-btn"
                 title="Close Vault"
                 aria-label="Close Vault"
               >

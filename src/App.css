@@ -303,11 +303,6 @@ html[data-theme="light"] .header-clock-digits {
   box-shadow: none;
 }
 
-.header-actions-group .close-icon-btn:hover {
-  background: rgba(225, 112, 91, 0.2);
-  color: #ffe0d8;
-}
-
 .header-actions-group .icon-btn:focus-visible {
   outline: 2px solid var(--app-focus-ring);
   outline-offset: 2px;
@@ -363,12 +358,6 @@ html[data-theme="light"] .header-actions-group .icon-btn:hover {
   box-shadow: none;
 }
 
-.sidebar-action-row .close-icon-btn:hover,
-.vault-actions .close-icon-btn:hover {
-  background: rgba(225, 112, 91, 0.2);
-  color: #ffe0d8;
-}
-
 .sidebar-action-row .icon-btn:focus-visible,
 .vault-actions .icon-btn:focus-visible {
   outline: 2px solid var(--app-focus-ring);
@@ -409,18 +398,6 @@ html[data-theme="light"] .header-actions-group .icon-btn:hover {
 
 .secondary-icon-btn:hover {
   background-color: #3d684e;
-}
-
-.close-icon-btn {
-  background-color: #443d36;
-  color: #e2c8b4;
-  border: 1px solid #786758;
-  font-size: 1rem;
-}
-
-.close-icon-btn:hover {
-  background-color: #5a4b40;
-  color: #f5e9dc;
 }
 
 .plus-menu-wrapper {
