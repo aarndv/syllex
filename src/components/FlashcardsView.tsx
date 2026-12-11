@@ -1,5 +1,5 @@
 import { useErrorState } from "../utils/errorNotifications";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { VaultNode } from "../types/vault";
@@ -35,6 +35,8 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
   const [review, setReview] = useState<ReviewSession<Card> | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [shuffle, setShuffle] = useState(false);
+  const cardFormRef = useRef<HTMLFormElement | null>(null);
+  const cardQuestionRef = useRef<HTMLTextAreaElement | null>(null);
   const tags = useMemo(() => suggestedTags(nodes), [nodes]);
   const selected = snapshot?.data.decks.find((deck) => deck.id === selectedId);
   const allCards = snapshot?.data.decks.flatMap((deck) => deck.cards) ?? [];
@@ -55,6 +57,13 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
     const target = document.getElementById(`search-card-${searchTarget.cardId}`);
     target?.scrollIntoView({ block: "center" });
   }, [snapshot, searchTarget, selectedId]);
+
+  useEffect(() => {
+    if (!draft) return;
+    const prefersReducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    cardFormRef.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion ? "auto" : "smooth" });
+    cardQuestionRef.current?.focus();
+  }, [draft?.id]);
 
   async function persist(decks: Deck[]) {
     if (!snapshot || saving) return false;
@@ -143,7 +152,7 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
 
   return <section className="flashcards-view" aria-label="Flashcards">
     <h2>Flashcards</h2>
-    {!snapshot ? <div><p>{error ? "Cards could not be loaded. The saved file remains available for recovery." : "Loading cards…"}</p><button type="button" onClick={() => setLoadVersion((value) => value + 1)}>Retry loading cards</button></div> : <>
+    {!snapshot ? <div><p>{error ? "Cards could not be loaded. The saved file remains available for recovery." : "Loading cards…"}</p>{Boolean(error) && <button type="button" onClick={() => setLoadVersion((value) => value + 1)}>Retry loading cards</button>}</div> : <>
       <div className="flashcards-layout">
         <aside className="flashcards-decks" aria-label="Decks">
           <h3>Decks</h3>
@@ -193,7 +202,7 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
             <div className="flashcards-review-options"><button type="button" disabled={selected.cards.length === 0} onClick={() => setReview(startReview(selected.cards, shuffle))}>Review this deck</button>
               <label><input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} /> Shuffle questions</label></div>
             {selected.cards.length === 0 && <p>This deck has no cards.</p>}
-            <ul className="flashcards-card-list">{selected.cards.map((card) => <li key={card.id} id={`search-card-${card.id}`} className={searchTarget?.cardId === card.id ? "search-card-target" : undefined}><strong>{card.question}</strong><span>{searchTarget?.cardId === card.id ? card.answer : card.tag || "No tag"}</span><button type="button" onClick={() => setDraft({ ...card })}>Edit</button><button type="button" className="flashcards-danger" disabled={saving} onClick={() => void deleteCard(card)}>Delete</button></li>)}</ul>
+            <ul className="flashcards-card-list">{selected.cards.map((card) => <li key={card.id} id={`search-card-${card.id}`} className={searchTarget?.cardId === card.id ? "search-card-target" : undefined}><strong>{card.question}</strong><span>{searchTarget?.cardId === card.id ? card.answer : card.tag || "No tag"}</span><button type="button" aria-label={`Edit card: ${card.question}`} onClick={() => setDraft({ ...card })}>Edit</button><button type="button" className="flashcards-danger" aria-label={`Delete card: ${card.question}`} disabled={saving} onClick={() => void deleteCard(card)}>Delete</button></li>)}</ul>
             <div className="flashcards-import">
               <h4>Import and export</h4>
               <label htmlFor="card-separator">Question/answer separator</label>
@@ -214,9 +223,9 @@ export function FlashcardsView({ vaultRoot, nodes, searchTarget }: { vaultRoot: 
               onClick={() => setReview(startReview(allCards.filter((card) => card.tag && selectedTags.includes(card.tag)), shuffle))}>Review selected tags</button>
             {selectedTags.length > 0 && !allCards.some((card) => card.tag && selectedTags.includes(card.tag)) && <p>No cards match those tags.</p>}
           </section>}
-          {draft && selected && <form className="flashcards-card-form" onSubmit={(e) => { e.preventDefault(); void saveCard(); }}>
+          {draft && selected && <form ref={cardFormRef} className="flashcards-card-form" onSubmit={(e) => { e.preventDefault(); void saveCard(); }}>
             <h4>{selected.cards.some((card) => card.id === draft.id) ? "Edit card" : "New card"}</h4>
-            <label htmlFor="card-question">Question</label><textarea id="card-question" required maxLength={10000} value={draft.question} onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
+            <label htmlFor="card-question">Question</label><textarea ref={cardQuestionRef} id="card-question" required maxLength={10000} value={draft.question} onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
             <label htmlFor="card-answer">Answer</label><textarea id="card-answer" required maxLength={10000} value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
             <label htmlFor="card-tag">Tag (optional)</label><input id="card-tag" list="card-tag-suggestions" maxLength={120} value={draft.tag ?? ""} onChange={(e) => setDraft({ ...draft, tag: e.target.value })} />
             <datalist id="card-tag-suggestions">{tags.map((tag) => <option key={tag} value={tag} />)}</datalist>

@@ -68,11 +68,7 @@
   color: #ffffff;
 }
 
-.counters-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
+.counters-add-row { display: flex; justify-content: flex-end; padding: 0 0.1rem; }
 
 .counters-badge {
   font-size: 0.65rem;
@@ -95,7 +91,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .counters-add-toggle-btn:hover,
@@ -131,13 +127,17 @@
   border-radius: 5px;
   font-size: 0.78rem;
   font-family: inherit;
-  outline: none;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .counter-input:focus {
   border-color: var(--app-focus-ring);
   background-color: rgba(255, 255, 255, 0.15);
+}
+
+.counter-input:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 1px;
 }
 
 .counter-input::placeholder {
@@ -154,7 +154,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .counter-add-btn:hover {
@@ -169,6 +169,7 @@
   gap: 0.35rem;
   max-height: 220px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 0.1rem;
 }
 
@@ -188,7 +189,7 @@
   background-color: rgba(14, 40, 24, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: 8px;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .counter-item:hover {
@@ -243,12 +244,16 @@
   font-size: 0.78rem;
   font-family: inherit;
   font-weight: 600;
-  outline: none;
 }
 
 .counter-edit-input:focus {
   border-color: var(--app-focus-ring);
   background-color: rgba(255, 255, 255, 0.25);
+}
+
+.counter-edit-input:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 1px;
 }
 
 .counter-controls {
@@ -269,7 +274,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
   padding: 0;
 }
 
@@ -332,7 +337,12 @@
   align-items: center;
   justify-content: center;
   border-radius: 3px;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.counter-tool-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .counter-name:focus-visible,
@@ -528,4 +538,10 @@ html[data-theme="light"] .counter-name:focus-visible,
 html[data-theme="light"] .counter-stepper-btn:focus-visible,
 html[data-theme="light"] .counter-tool-btn:focus-visible {
   outline-color: var(--app-focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .counter-input-row {
+    animation: none;
+  }
 }

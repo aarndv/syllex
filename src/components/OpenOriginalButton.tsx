@@ -22,8 +22,9 @@ export function OpenOriginalButton({ relativePath, className = "toolbar-btn", ic
 
   return <span className="open-original-action">
     <button type="button" className={className} onClick={() => { void open(); }} disabled={opening}
-      aria-label={iconOnly ? "Open Original" : undefined} title={iconOnly ? "Open Original in system application" : undefined}>
-      {iconOnly ? <ExternalLinkIcon size={16} /> : "Open Original"}
+      aria-busy={opening}
+      aria-label={iconOnly ? "Open Original" : undefined} title="Open Original in system application">
+      {iconOnly ? <ExternalLinkIcon size={16} /> : (opening ? "Opening…" : "Open Original")}
     </button>
   </span>;
 }

@@ -155,6 +155,7 @@
 .undo-timer-tag {
   font-size: 0.68rem;
   font-family: monospace;
+  font-variant-numeric: tabular-nums;
   background-color: rgba(255, 255, 255, 0.15);
   color: #e2f0d9;
   padding: 0.1rem 0.45rem;
@@ -179,7 +180,7 @@
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .undo-action-btn:hover {
@@ -255,4 +256,11 @@ html[data-theme="light"] .undo-timer-tag {
 
 html[data-theme="light"] .undo-dismiss-btn {
   color: #143222;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delete-modal-backdrop,
+  .undo-toast-bar {
+    animation: none;
+  }
 }

@@ -25,6 +25,7 @@ import {
   SettingsIcon,
   DuplicateIcon,
   PencilIcon,
+  EraserIcon,
 } from "./Icons";
 import {
   extractLoadedPdfDocText,
@@ -105,8 +106,27 @@ const DEFAULT_DRAWER_WIDTH = 320;
 const MIN_DRAWER_WIDTH = 220;
 const MAX_DRAWER_WIDTH = 750;
 const DRAWER_WIDTH_STORAGE_KEY = "syllex_pdf_drawer_width";
+const COMPANION_NOTE_RATIO_KEY = "syllex_companion_note_ratio";
+const DEFAULT_COMPANION_NOTE_RATIO = 42;
+const MIN_COMPANION_NOTE_RATIO = 25;
+const MAX_COMPANION_NOTE_RATIO = 70;
 const HIGHLIGHT_COLOR_STORAGE_KEY = "syllex_highlight_color";
 const LEGACY_PROGRESS_VAULT_KEY = "syllex_legacy_progress_vault_path";
+
+function clampCompanionNoteRatio(value: number): number {
+  return Math.round(Math.min(MAX_COMPANION_NOTE_RATIO, Math.max(MIN_COMPANION_NOTE_RATIO, value)) * 10) / 10;
+}
+
+function readCompanionNoteRatio(): number {
+  try {
+    const saved = localStorage.getItem(COMPANION_NOTE_RATIO_KEY);
+    if (saved) {
+      const parsed = Number.parseFloat(saved);
+      if (Number.isFinite(parsed)) return clampCompanionNoteRatio(parsed);
+    }
+  } catch { /* ignore */ }
+  return DEFAULT_COMPANION_NOTE_RATIO;
+}
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 5.0;
@@ -152,6 +172,24 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     return DEFAULT_DRAWER_WIDTH;
   });
   const [isResizing, setIsResizing] = useState<boolean>(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const liveDrawerWidthRef = useRef<number>(drawerWidth);
+  const drawerResizeRafRef = useRef<number | null>(null);
+  const drawerResizeCleanupRef = useRef<(() => void) | null>(null);
+
+  const [noteRatio, setNoteRatio] = useState<number>(readCompanionNoteRatio);
+  const [isDraggingNoteSplit, setIsDraggingNoteSplit] = useState<boolean>(false);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const liveNoteRatioRef = useRef<number>(noteRatio);
+  const noteSplitRafRef = useRef<number | null>(null);
+  const noteSplitCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => { liveDrawerWidthRef.current = drawerWidth; }, [drawerWidth]);
+  useEffect(() => { liveNoteRatioRef.current = noteRatio; }, [noteRatio]);
+  useEffect(() => () => {
+    drawerResizeCleanupRef.current?.();
+    noteSplitCleanupRef.current?.();
+  }, []);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
   const [sourceReloadVersion, setSourceReloadVersion] = useState(0);
@@ -826,42 +864,216 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
     };
   }, [currentPage, numPages, zoom, isSearchOpen, highlightEnabled, pdfDoc, error, settings, onUpdateSettings, handleZoomIn, handleZoomOut, handleToggleFitWidth, onClose]);
 
-  const handleMouseDownResize = useCallback((e: React.MouseEvent) => {
+  const clampDrawerWidth = useCallback((width: number) => {
+    return Math.round(
+      Math.max(
+        MIN_DRAWER_WIDTH,
+        Math.min(width, Math.min(MAX_DRAWER_WIDTH, Math.max(MIN_DRAWER_WIDTH, window.innerWidth - 300)))
+      )
+    );
+  }, []);
+
+  const persistDrawerWidth = useCallback((width: number) => {
+    const clamped = clampDrawerWidth(width);
+    setDrawerWidth(clamped);
+    liveDrawerWidthRef.current = clamped;
+    try { localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(clamped)); } catch { /* ignore */ }
+  }, [clampDrawerWidth]);
+
+  const handlePointerDownResize = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     e.preventDefault();
+    const handleEl = e.currentTarget;
+    const pointerId = e.pointerId;
+    try { handleEl.setPointerCapture(pointerId); } catch { /* ignore */ }
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
     setIsResizing(true);
+
     const startX = e.clientX;
-    const startWidth = drawerWidth;
+    const startWidth = liveDrawerWidthRef.current;
+    let pendingClientX: number | null = null;
 
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const calculatedWidth = Math.max(
-        MIN_DRAWER_WIDTH,
-        Math.min(startWidth + deltaX, Math.min(MAX_DRAWER_WIDTH, window.innerWidth - 300))
-      );
-      setDrawerWidth(calculatedWidth);
+    const applyWidth = () => {
+      drawerResizeRafRef.current = null;
+      if (pendingClientX === null) return;
+      const calculatedWidth = clampDrawerWidth(startWidth + (pendingClientX - startX));
+      liveDrawerWidthRef.current = calculatedWidth;
+      if (drawerRef.current) {
+        drawerRef.current.style.width = `${calculatedWidth}px`;
+      }
     };
 
-    const handleMouseUp = (upEvent: MouseEvent) => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      pendingClientX = moveEvent.clientX;
+      if (drawerResizeRafRef.current === null) {
+        drawerResizeRafRef.current = window.requestAnimationFrame(applyWidth);
+      }
+    };
+
+    const cleanup = () => {
+      handleEl.removeEventListener("pointermove", handlePointerMove);
+      handleEl.removeEventListener("pointerup", handlePointerUp);
+      handleEl.removeEventListener("pointercancel", handlePointerUp);
+      window.removeEventListener("pointerup", handlePointerUp);
+      if (drawerResizeRafRef.current !== null) {
+        window.cancelAnimationFrame(drawerResizeRafRef.current);
+        drawerResizeRafRef.current = null;
+      }
+      try {
+        if (handleEl.hasPointerCapture(pointerId)) {
+          handleEl.releasePointerCapture(pointerId);
+        }
+      } catch { /* ignore */ }
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
       setIsResizing(false);
-      const deltaX = upEvent.clientX - startX;
-      const finalWidth = Math.max(
-        MIN_DRAWER_WIDTH,
-        Math.min(startWidth + deltaX, Math.min(MAX_DRAWER_WIDTH, window.innerWidth - 300))
-      );
-      localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(finalWidth));
+      drawerResizeCleanupRef.current = null;
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-  }, [drawerWidth]);
+    const handlePointerUp = () => {
+      if (drawerResizeRafRef.current !== null) {
+        window.cancelAnimationFrame(drawerResizeRafRef.current);
+        applyWidth();
+      }
+      cleanup();
+      persistDrawerWidth(liveDrawerWidthRef.current);
+    };
+
+    drawerResizeCleanupRef.current = cleanup;
+    handleEl.addEventListener("pointermove", handlePointerMove);
+    handleEl.addEventListener("pointerup", handlePointerUp);
+    handleEl.addEventListener("pointercancel", handlePointerUp);
+    window.addEventListener("pointerup", handlePointerUp);
+  }, [clampDrawerWidth, persistDrawerWidth]);
+
+  const handleDrawerResizeKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 32 : 16;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      persistDrawerWidth(drawerWidth - step);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      persistDrawerWidth(drawerWidth + step);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      persistDrawerWidth(MIN_DRAWER_WIDTH);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      persistDrawerWidth(MAX_DRAWER_WIDTH);
+    } else if (e.key === "Enter" || e.key === "0") {
+      e.preventDefault();
+      persistDrawerWidth(DEFAULT_DRAWER_WIDTH);
+    }
+  }, [drawerWidth, persistDrawerWidth]);
+
+  const persistNoteRatio = useCallback((ratio: number) => {
+    const clamped = clampCompanionNoteRatio(ratio);
+    setNoteRatio(clamped);
+    liveNoteRatioRef.current = clamped;
+    try { localStorage.setItem(COMPANION_NOTE_RATIO_KEY, String(clamped)); } catch { /* ignore */ }
+  }, []);
+
+  const handleNoteSplitPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const container = splitContainerRef.current;
+    if (!container) return;
+    e.preventDefault();
+    const handleEl = e.currentTarget;
+    const pointerId = e.pointerId;
+    try { handleEl.setPointerCapture(pointerId); } catch { /* ignore */ }
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    setIsDraggingNoteSplit(true);
+
+    let pendingClientX: number | null = null;
+    const applyRatio = () => {
+      noteSplitRafRef.current = null;
+      if (pendingClientX === null) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const rightPct = ((rect.right - pendingClientX) / rect.width) * 100;
+      const clamped = clampCompanionNoteRatio(rightPct);
+      liveNoteRatioRef.current = clamped;
+      container.style.setProperty("--companion-note-ratio", `${clamped}%`);
+      container.style.setProperty("--companion-doc-ratio", `${100 - clamped}%`);
+    };
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      pendingClientX = moveEvent.clientX;
+      if (noteSplitRafRef.current === null) {
+        noteSplitRafRef.current = window.requestAnimationFrame(applyRatio);
+      }
+    };
+
+    const cleanup = () => {
+      handleEl.removeEventListener("pointermove", handlePointerMove);
+      handleEl.removeEventListener("pointerup", handlePointerUp);
+      handleEl.removeEventListener("pointercancel", handlePointerUp);
+      window.removeEventListener("pointerup", handlePointerUp);
+      if (noteSplitRafRef.current !== null) {
+        window.cancelAnimationFrame(noteSplitRafRef.current);
+        noteSplitRafRef.current = null;
+      }
+      try {
+        if (handleEl.hasPointerCapture(pointerId)) {
+          handleEl.releasePointerCapture(pointerId);
+        }
+      } catch { /* ignore */ }
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      setIsDraggingNoteSplit(false);
+      noteSplitCleanupRef.current = null;
+    };
+
+    const handlePointerUp = () => {
+      if (noteSplitRafRef.current !== null) {
+        window.cancelAnimationFrame(noteSplitRafRef.current);
+        applyRatio();
+      }
+      cleanup();
+      persistNoteRatio(liveNoteRatioRef.current);
+    };
+
+    noteSplitCleanupRef.current = cleanup;
+    handleEl.addEventListener("pointermove", handlePointerMove);
+    handleEl.addEventListener("pointerup", handlePointerUp);
+    handleEl.addEventListener("pointercancel", handlePointerUp);
+    window.addEventListener("pointerup", handlePointerUp);
+  }, [persistNoteRatio]);
+
+  const handleNoteSplitKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 5 : 2;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      persistNoteRatio(noteRatio + step);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      persistNoteRatio(noteRatio - step);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      persistNoteRatio(MIN_COMPANION_NOTE_RATIO);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      persistNoteRatio(MAX_COMPANION_NOTE_RATIO);
+    } else if (e.key === "Enter" || e.key === "0") {
+      e.preventDefault();
+      persistNoteRatio(DEFAULT_COMPANION_NOTE_RATIO);
+    }
+  }, [noteRatio, persistNoteRatio]);
 
   const activeMatch = searchMatches[currentMatchIdx];
 
   return (
-    <div className={`pdf-viewer-overlay ${isDrawerOpen ? "drawer-open" : "drawer-closed"}`}>
+    <div className={`pdf-viewer-overlay ${isDrawerOpen ? "drawer-open" : "drawer-closed"}${isResizing || isDraggingNoteSplit ? " is-resizing" : ""}`}>
       <aside
+        ref={drawerRef}
         className={`pdf-drawer ${isResizing ? "is-resizing" : ""}`}
         aria-label="Vault Explorer"
         aria-hidden={!isDrawerOpen}
@@ -873,24 +1085,29 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         }}
       >
         <div className="drawer-header">
-          <h3 aria-label="Vault files">
+          <h3>
             <FolderIcon size={16} />
+            <span>Vault files</span>
           </h3>
           <div className="drawer-header-actions">
             {onRefreshVault && (
               <button
+                type="button"
                 onClick={onRefreshVault}
                 className="drawer-toggle-btn"
                 title="Refresh vault directory"
+                aria-label="Refresh vault directory"
               >
                 <RefreshIcon size={14} />
               </button>
             )}
             <button
+              type="button"
               ref={collapseDrawerButtonRef}
               onClick={() => setIsDrawerOpen(false)}
               className="drawer-toggle-btn"
               title="Collapse sidebar"
+              aria-label="Collapse sidebar"
             >
               <SidebarToggleIcon size={20} />
             </button>
@@ -910,11 +1127,17 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         {isDrawerOpen && (
           <div
             className="pdf-drawer-resizer"
-            onMouseDown={handleMouseDownResize}
+            onPointerDown={handlePointerDownResize}
+            onDoubleClick={() => persistDrawerWidth(DEFAULT_DRAWER_WIDTH)}
+            onKeyDown={handleDrawerResizeKeyDown}
+            tabIndex={0}
             role="separator"
             aria-orientation="vertical"
             aria-label="Resize sidebar"
-            title="Drag to resize sidebar"
+            aria-valuemin={MIN_DRAWER_WIDTH}
+            aria-valuemax={MAX_DRAWER_WIDTH}
+            aria-valuenow={Math.round(drawerWidth)}
+            title="Drag to resize sidebar (double-click to reset)"
           />
         )}
       </aside>
@@ -924,6 +1147,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           <div className="toolbar-left">
             {!isDrawerOpen && (
               <button
+                type="button"
                 ref={expandDrawerButtonRef}
                 onClick={() => setIsDrawerOpen(true)}
                 className="toolbar-btn expand-btn"
@@ -932,17 +1156,35 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                 <SidebarToggleIcon size={14} /> <span>Files</span>
               </button>
             )}
-            <button onClick={onClose} className="toolbar-btn toolbar-icon-action back-btn" title="Back to library (Esc)" aria-label="Back to library">
+            <button type="button" onClick={onClose} className="toolbar-btn toolbar-icon-action back-btn" title="Back to library (Esc)" aria-label="Back to library">
               <ChevronLeftIcon size={16} />
             </button>
             <button type="button" onClick={() => onOpenWorkspace(currentPage)} className="toolbar-btn toolbar-icon-action" title="Add to Workspace" aria-label="Add to Workspace">
               <DuplicateIcon size={16} />
             </button>
             <OpenOriginalButton relativePath={node.relative_path} className="toolbar-btn toolbar-icon-action" iconOnly />
-            <button type="button" className="toolbar-btn toolbar-icon-action" title="Open Notes" aria-label="Open Notes"
-              onClick={() => { setNotesOpen(true); setNoteLayout("both"); if (window.innerWidth <= 1000) setIsDrawerOpen(false); }}><PencilIcon size={16} /></button>
+            <button
+              type="button"
+              className={`toolbar-btn toolbar-icon-action${notesOpen ? " active" : ""}`}
+              title={notesOpen ? "Close Notes" : "Open Notes"}
+              aria-label={notesOpen ? "Close Notes" : "Open Notes"}
+              aria-pressed={notesOpen}
+              onClick={() => {
+                if (notesOpen) {
+                  setNotesOpen(false);
+                  setNoteLayout("both");
+                } else {
+                  setNotesOpen(true);
+                  setNoteLayout("both");
+                  if (window.innerWidth <= 1000) setIsDrawerOpen(false);
+                }
+              }}
+            >
+              <PencilIcon size={16} />
+            </button>
             <span className="doc-title" title={node.name}>{node.name}</span>
             <button
+              type="button"
               onClick={() => setIsContinuousScroll((prev) => !prev)}
               className={`toolbar-btn toolbar-icon-action scroll-toggle-btn ${isContinuousScroll ? "active" : ""}`}
               title={isContinuousScroll ? "Continuous scroll; switch to single page" : "Single page; switch to continuous scroll"}
@@ -958,6 +1200,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             {!isContinuousScroll ? (
               <div className="toolbar-control-group page-controls">
                 <button
+                  type="button"
                   onClick={handlePrevPage}
                   disabled={currentPage <= 1}
                   className="toolbar-icon-btn"
@@ -970,6 +1213,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                   Page <strong>{currentPage}</strong> of <strong>{numPages || 1}</strong>
                 </span>
                 <button
+                  type="button"
                   onClick={handleNextPage}
                   disabled={currentPage >= numPages}
                   className="toolbar-icon-btn"
@@ -1041,7 +1285,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                 title="Toggle highlight tool (H)" aria-label={erasingHighlights ? "Highlight eraser (H)" : `Highlight with ${highlightColor} (H)`}
                 aria-keyshortcuts="H" aria-pressed={highlightEnabled} disabled={loading || !!error || !pdfDoc}
                 onClick={() => { setIsSearchOpen(false); setHighlightEnabled((current) => !current); }}>
-                {erasingHighlights ? <CloseIcon size={16} /> : <HighlighterIcon size={16} />}
+                {erasingHighlights ? <EraserIcon size={14} /> : <HighlighterIcon size={16} />}
                 <span>{erasingHighlights ? "Eraser" : "Highlight"}</span>
                 {!erasingHighlights && <span className="highlighter-color-chip toolbar-menu-trailing" aria-hidden="true"
                   style={{ backgroundColor: HIGHLIGHT_COLORS.find((color) => color.id === highlightColor)?.swatch }} />}
@@ -1125,7 +1369,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               ))}
               <button type="button" className="pdf-highlight-eraser" title="Erase a highlight"
                 aria-label="Erase highlights" aria-pressed={erasingHighlights}
-                onClick={() => setErasingHighlights(true)}><CloseIcon size={16} /></button>
+                onClick={() => setErasingHighlights(true)}><EraserIcon size={14} /></button>
             </div>
             <button type="button" className="pdf-highlight-done" title="Done" aria-label="Done highlighting"
               onClick={() => setHighlightEnabled(false)}><CheckIcon size={16} /></button>
@@ -1240,6 +1484,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
               onClick={() => { void saveComment(null); }}>Remove comment</button>}
             <button type="button" disabled={commentSaving} onClick={() => { void reloadComments(); }}>Reload comments</button>
           </div>}
+          <button
+            type="button"
+            className="pdf-highlight-comments-close"
+            aria-label="Close highlight comments"
+            title="Close comments"
+            onClick={() => setCommentsOpen(false)}
+          >
+            <CloseIcon size={14} />
+          </button>
         </section>}
         {notesOpen && <nav className="companion-layout-controls" aria-label="Reader layout">
           {(["both", "note"] as const).map((layout) => <button key={layout} type="button"
@@ -1247,7 +1500,18 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             {layout === "both" ? "Document + Note" : "Note only"}
           </button>)}
         </nav>}
-        <div className="companion-reader-content">
+        <div
+          ref={splitContainerRef}
+          className="companion-reader-content"
+          style={
+            notesOpen && noteLayout === "both"
+              ? ({
+                  "--companion-note-ratio": `${noteRatio}%`,
+                  "--companion-doc-ratio": `${100 - noteRatio}%`,
+                } as React.CSSProperties)
+              : undefined
+          }
+        >
         <main
           ref={readingAreaRef}
           aria-label="Document reader"
@@ -1279,7 +1543,11 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
           {error && (
             <div className="pdf-error">
               <p>Document unavailable.</p>
-              <OpenOriginalButton relativePath={node.relative_path} />
+              <p className="subtext">{error}</p>
+              <div className="pdf-error-actions">
+                <button type="button" className="toolbar-btn" onClick={() => setSourceReloadVersion((value) => value + 1)}>Retry</button>
+                <OpenOriginalButton relativePath={node.relative_path} />
+              </div>
             </div>
           )}
 
@@ -1331,6 +1599,22 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
             </>
           )}
         </main>
+        {notesOpen && noteLayout === "both" && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize document and companion note"
+            aria-valuemin={MIN_COMPANION_NOTE_RATIO}
+            aria-valuemax={MAX_COMPANION_NOTE_RATIO}
+            aria-valuenow={Math.round(noteRatio)}
+            tabIndex={0}
+            title="Drag to resize notes panel (double-click to reset)"
+            className={`companion-split-resizer${isDraggingNoteSplit ? " is-dragging" : ""}`}
+            onPointerDown={handleNoteSplitPointerDown}
+            onDoubleClick={() => persistNoteRatio(DEFAULT_COMPANION_NOTE_RATIO)}
+            onKeyDown={handleNoteSplitKeyDown}
+          />
+        )}
         {notesOpen && <CompanionNote module={node.relative_path} vaultRoot={vaultRoot} initialSearch={initialNoteSearch} currentPage={!loading && pdfDoc ? currentPage : undefined}
           onClose={() => { setNotesOpen(false); setNoteLayout("both"); }}
           onNavigatePage={(page) => {

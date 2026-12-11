@@ -59,8 +59,8 @@
   z-index: 100;
 }
 
-.shelf-header-blueprint.drop-before::after,
-.shelf-header-blueprint.drop-after::after {
+.shelf-wrapper.drop-before::after,
+.shelf-wrapper.drop-after::after {
   content: "";
   position: absolute;
   left: 0.35rem;
@@ -72,8 +72,8 @@
   z-index: 120;
 }
 
-.shelf-header-blueprint.drop-before::after { top: -2px; }
-.shelf-header-blueprint.drop-after::after { bottom: -2px; }
+.shelf-wrapper.drop-before::after { top: -2px; }
+.shelf-wrapper.drop-after::after { bottom: -2px; }
 
 .shelf-drag-handle {
   padding: 0;
@@ -118,55 +118,43 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
 .shelf-chevron-badge {
   font-size: 0.68rem;
   color: rgba(255, 255, 255, 0.85);
-  background: none;
-  border: 0;
-  padding: 0;
-  width: 1.7rem;
+  width: 1.5rem;
   height: 1.7rem;
   box-sizing: border-box;
   flex-shrink: 0;
   border-radius: 4px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
-  cursor: pointer;
+  transition: color 0.2s ease, transform 0.2s ease;
 }
 
 .shelf-title-plate:hover .shelf-chevron-badge {
   color: #ffffff;
 }
 
-.shelf-chevron-badge:focus-visible,
-.folder-icon-emblem:focus-visible,
+.shelf-toggle-btn:focus-visible,
 .shelf-more-btn:focus-visible {
   outline: 2px solid var(--app-focus-ring);
   outline-offset: 2px;
 }
 
 .folder-icon-emblem {
-  background: none;
-  border: 0;
-  padding: 0;
   box-sizing: border-box;
-  width: 1.7rem;
+  width: 1.5rem;
   height: 1.7rem;
-  flex: 0 0 1.7rem;
+  flex: 0 0 1.5rem;
   border-radius: 4px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   color: #e2f0d9;
 }
 
-.folder-icon-emblem:is(button) {
-  cursor: pointer;
-}
-
 .shelf-title-wrapper {
   display: flex;
   flex-direction: row;
-  align-items: baseline;
+  align-items: center;
   gap: 0.45rem;
   min-width: 0;
 }
@@ -181,24 +169,26 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
   color: #ffffff;
 }
 
-.shelf-title-button {
+.shelf-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   padding: 0;
   border: 0;
+  border-radius: 4px;
   background: none;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: min(55vw, 38rem);
+  max-width: min(58vw, 40rem);
   cursor: pointer;
 }
 
-.shelf-title-button:focus-visible {
-  outline: 2px solid var(--app-focus-ring);
-  outline-offset: 3px;
+.shelf-title-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .shelf-title-sub {
@@ -206,9 +196,10 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
   font-size: 0.65rem;
   font-family: var(--app-font-family);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
   white-space: nowrap;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .shelf-actions {
@@ -232,7 +223,7 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
   font-family: var(--app-font-family);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
 }
 
 .shelf-mini-btn:hover {
@@ -242,7 +233,10 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
 
 .shelf-mini-btn.delete {
   justify-content: center;
-  width: 1.4rem;
+  min-width: 24px;
+  min-height: 24px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   background: none;
   border: 0;
@@ -415,12 +409,13 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 1.25rem;
-  /* Leave room inside the scroll area for a book to lift on hover. */
-  padding: 1.25rem 0.5rem 0.75rem;
+  /* Leave room inside the scroll area for a book to lift on hover and left ribbon badge. */
+  padding: 1.25rem 0.75rem 0.75rem;
   margin-top: -0.75rem;
   max-height: 450px;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) rgba(0, 0, 0, 0.15);
 }
@@ -467,7 +462,7 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 }
 
 .shelf-add-link:hover {
@@ -648,14 +643,18 @@ html[data-theme="light"] .book-metadata-tooltip {
 .book-delete-btn {
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.8);
   cursor: pointer;
-  padding: 0.15rem;
+  min-width: 24px;
+  min-height: 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 3px;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .book-rename-btn:hover {
@@ -866,6 +865,25 @@ html[data-theme="light"] .shelf-mini-btn.delete:hover {
   color: #143222;
 }
 
+/* Preserve white foreground on custom-colored folder headers in light theme */
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-title,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-toggle-btn,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-chevron-badge,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .folder-icon-emblem,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-drag-handle,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-drag-handle:hover,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-mini-btn.shelf-more-btn,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-mini-btn.shelf-more-btn:hover,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-mini-btn.delete,
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-mini-btn.delete:hover {
+  color: #ffffff;
+}
+
+html[data-theme="light"] .shelf-header-blueprint.has-custom-color .shelf-title-sub {
+  color: rgba(255, 255, 255, 0.82);
+}
+
 html[data-theme="light"] .shelf-actions-menu {
   background-color: #fbf9f4;
   border-color: #143222;
@@ -968,6 +986,26 @@ html[data-theme="light"] .books-row::-webkit-scrollbar-thumb {
 
 html[data-theme="light"] .books-row::-webkit-scrollbar-thumb:hover {
   background: rgba(20, 50, 34, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-wrapper,
+  .shelf-chevron-badge,
+  .shelf-mini-btn,
+  .color-option-btn,
+  .shelf-add-link,
+  .book-spine-card,
+  .book-spine-actions,
+  .book-rename-btn,
+  .book-delete-btn,
+  .book-cover-snapshot-plate {
+    transition: none;
+  }
+  .book-spine-card:hover,
+  .book-spine-card:focus-within,
+  .book-spine-card:hover .book-cover-snapshot-plate {
+    transform: none;
+  }
 }
 
 

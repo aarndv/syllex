@@ -112,6 +112,7 @@ html[data-theme="light"] .settings-modal-card {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
   gap: 1.4rem;
   min-width: 0;
@@ -176,9 +177,13 @@ html[data-theme="light"] .settings-modal-card {
   font: inherit;
   font-size: 0.81rem;
 }
+.settings-modal-card .setting-select-control option {
+  background-color: var(--settings-field);
+  color: var(--settings-text);
+}
 .settings-modal-card .setting-text-input::placeholder { color: var(--settings-muted); opacity: 0.75; }
 .settings-modal-card .setting-greetings-textarea { min-height: 160px; resize: vertical; line-height: 1.5; }
-.settings-field-help { margin: 0; color: var(--settings-muted); font-size: 0.74rem; line-height: 1.45; }
+.settings-field-help { margin: 0; color: var(--settings-muted); font-size: 0.74rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .settings-toggle-row {
   display: flex;
   align-items: flex-start;
@@ -232,7 +237,7 @@ html[data-theme="light"] .settings-modal-card {
   color: var(--settings-muted);
   font-size: 0.79rem;
 }
-.settings-modal-card .setting-slider-row label { color: var(--settings-text); }
+.settings-modal-card .setting-slider-row label { color: var(--settings-text); font-variant-numeric: tabular-nums; }
 .settings-modal-card .setting-slider-row input { width: 100%; accent-color: var(--settings-accent); cursor: pointer; }
 .settings-modal-card .section-title-row { display: flex; justify-content: space-between; align-items: center; margin: 0; gap: 0.75rem; }
 .settings-choose-btn,

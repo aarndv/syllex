@@ -26,12 +26,12 @@ export function ReadingRulerSettings({ dragMode, onDragModeChange, height, onHei
       aria-label="Drag to move ruler" onClick={() => onDragModeChange(!dragMode)}>
       <span>Drag to move ruler</span><span className="workspace-switch" aria-hidden="true"><span /></span>
     </button>
-    <label className="reading-ruler-height">Lower shade height: {height}px
+    <label className="reading-ruler-height">Lower shade height: <span style={{ fontVariantNumeric: "tabular-nums" }}>{height}px</span>
       <input type="range" min="0" max="240" step="4" value={height}
         style={{ ["--range-progress" as string]: `${(height / 240) * 100}%` }}
         onChange={(event) => onHeightChange(Number(event.target.value))} />
     </label>
-    <label className="reading-ruler-opacity">Cover opacity: {opacity}%
+    <label className="reading-ruler-opacity">Cover opacity: <span style={{ fontVariantNumeric: "tabular-nums" }}>{opacity}%</span>
       <input type="range" min="0" max="100" step="1" value={opacity}
         style={{ ["--range-progress" as string]: `${opacity}%` }}
         onChange={(event) => onOpacityChange(Number(event.target.value))} />

@@ -140,21 +140,20 @@ export const SidebarCountersWidget: React.FC = () => {
             {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
           </span>
         </button>
-        {isExpanded && (
-          <div className="counters-header-actions">
-            <button
-              type="button"
-              className={`counters-add-toggle-btn ${isAdding ? "active" : ""}`}
-              onClick={() => setIsAdding((prev) => !prev)}
-              title={isAdding ? "Cancel adding" : "Add new counter"}
-            >
-              {isAdding ? <CloseIcon size={11} /> : <PlusIcon size={11} />}
-            </button>
-          </div>
-        )}
       </header>
 
       {isExpanded && <div className="counters-drawer-content">
+      <div className="counters-add-row">
+        <button
+          type="button"
+          className={`counters-add-toggle-btn ${isAdding ? "active" : ""}`}
+          onClick={() => setIsAdding((prev) => !prev)}
+          title={isAdding ? "Cancel adding" : "Add new counter"}
+          aria-label={isAdding ? "Cancel adding counter" : "Add new counter"}
+        >
+          {isAdding ? <CloseIcon size={11} /> : <PlusIcon size={11} />}
+        </button>
+      </div>
       {/* Compact Add Counter Form */}
       {isAdding && (
         <form
@@ -167,12 +166,13 @@ export const SidebarCountersWidget: React.FC = () => {
           <input
             type="text"
             className="counter-input"
-            placeholder="Counter name..."
+            placeholder="Counter name…"
+            aria-label="New counter name"
             value={newName}
             autoFocus
             onChange={(e) => setNewName(e.target.value)}
           />
-          <button type="submit" className="counter-add-btn" title="Create Counter">
+          <button type="submit" className="counter-add-btn" title="Create Counter" aria-label="Create counter">
             <PlusIcon size={12} />
           </button>
         </form>
@@ -193,6 +193,7 @@ export const SidebarCountersWidget: React.FC = () => {
                     <input
                       type="text"
                       className="counter-edit-input"
+                      aria-label="Rename counter"
                       value={editingName}
                       autoFocus
                       onChange={(e) => setEditingName(e.target.value)}
@@ -214,7 +215,14 @@ export const SidebarCountersWidget: React.FC = () => {
                   )}
                 </div>
                 <div className="counter-item-actions">
-                  <button type="button" onClick={() => handleReset(counter.id)} className="counter-tool-btn" title="Reset to 0" aria-label={`Reset ${counter.name} to 0`}>
+                  <button
+                    type="button"
+                    disabled={counter.count === 0}
+                    onClick={() => handleReset(counter.id)}
+                    className="counter-tool-btn"
+                    title="Reset to 0"
+                    aria-label={`Reset ${counter.name} to 0`}
+                  >
                     <ResetIcon size={12} />
                   </button>
                   <button type="button" onClick={() => handleDelete(counter.id)} className="counter-tool-btn delete" title="Delete counter" aria-label={`Delete ${counter.name}`}>

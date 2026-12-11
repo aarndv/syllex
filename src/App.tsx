@@ -1,5 +1,13 @@
 import { useErrorState } from "./utils/errorNotifications";
-import { useState, useEffect, useMemo, useRef, type WheelEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -41,6 +49,7 @@ import {
   SidebarToggleIcon,
   ClockIcon,
   BookIcon,
+  NoteIcon,
 } from "./components/Icons";
 import "./App.css";
 
@@ -49,6 +58,14 @@ const LEGACY_PROGRESS_VAULT_KEY = "syllex_legacy_progress_vault_path";
 const DEFAULT_VAULTS_ROOT_KEY = "syllex_default_vaults_root_path";
 const SETTINGS_STORAGE_KEY = "syllex_app_settings";
 const SIDEBAR_HIDDEN_STORAGE_KEY = "syllex_sidebar_hidden";
+const SIDEBAR_WIDTH_STORAGE_KEY = "syllex_sidebar_width";
+const DEFAULT_SIDEBAR_WIDTH = 300;
+const MIN_SIDEBAR_WIDTH = 220;
+const MAX_SIDEBAR_WIDTH = 480;
+
+function clampSidebarWidth(width: number): number {
+  return Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, Math.round(width)));
+}
 
 function App({ startInVault = false }: { startInVault?: boolean }) {
   const [hasEntered, setHasEntered] = useState<boolean>(startInVault);
@@ -76,6 +93,10 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [isSidebarHidden, setIsSidebarHidden] = useState<boolean>(() => {
     return localStorage.getItem(SIDEBAR_HIDDEN_STORAGE_KEY) === "true";
   });
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    const saved = Number(localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY));
+    return Number.isFinite(saved) && saved >= MIN_SIDEBAR_WIDTH ? clampSidebarWidth(saved) : DEFAULT_SIDEBAR_WIDTH;
+  });
 
   const [pendingDelete, setPendingDelete] = useState<{
     relativePath: string;
@@ -100,7 +121,15 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
   const [changedFile, setChangedFile] = useState<string | null>(null);
   const [readerVersion, setReaderVersion] = useState(0);
   const mainContentRef = useRef<HTMLElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
+  const sidebarDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    latestWidth: number;
+    rafId: number | null;
+  } | null>(null);
 
   useEffect(() => { activeNodeRef.current = activeNode; }, [activeNode]);
 
@@ -524,15 +553,103 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
     }
   }
 
-  function handleWorkspaceWheel(event: WheelEvent<HTMLDivElement>) {
-    const mainContent = mainContentRef.current;
-    if (!mainContent || mainContent.contains(event.target as Node)) return;
+  useEffect(() => {
+    const workspaceEl = workspaceRef.current;
+    if (!workspaceEl) return;
 
-    const target = event.target;
-    if (target instanceof Element && target.closest(".app-sidebar")) return;
+    const handleNativeWheel = (event: WheelEvent) => {
+      const mainContent = mainContentRef.current;
+      if (!mainContent || mainContent.contains(event.target as Node)) return;
 
+      const target = event.target;
+      if (target instanceof Element && target.closest(".app-sidebar")) return;
+
+      event.preventDefault();
+      mainContent.scrollBy({ top: event.deltaY, left: event.deltaX });
+    };
+
+    workspaceEl.addEventListener("wheel", handleNativeWheel, { passive: false });
+    return () => {
+      workspaceEl.removeEventListener("wheel", handleNativeWheel);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (sidebarDragRef.current?.rafId != null) {
+        window.cancelAnimationFrame(sidebarDragRef.current.rafId);
+      }
+      sidebarDragRef.current = null;
+      document.body.classList.remove("is-resizing-sidebar");
+    };
+  }, []);
+
+  function commitSidebarWidth(width: number) {
+    const clamped = clampSidebarWidth(width);
+    setSidebarWidth(clamped);
+    localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(clamped));
+    workspaceRef.current?.style.setProperty("--sidebar-width", `${clamped}px`);
+  }
+
+  function handleSidebarResizePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
     event.preventDefault();
-    mainContent.scrollBy({ top: event.deltaY, left: event.deltaX });
+    const target = event.currentTarget;
+    target.setPointerCapture?.(event.pointerId);
+    sidebarDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: sidebarWidth,
+      latestWidth: sidebarWidth,
+      rafId: null,
+    };
+    document.body.classList.add("is-resizing-sidebar");
+    workspaceRef.current?.classList.add("is-resizing-sidebar");
+  }
+
+  function handleSidebarResizePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = sidebarDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag.latestWidth = clampSidebarWidth(drag.startWidth + (event.clientX - drag.startX));
+    if (drag.rafId == null) {
+      drag.rafId = window.requestAnimationFrame(() => {
+        if (!sidebarDragRef.current) return;
+        workspaceRef.current?.style.setProperty("--sidebar-width", `${sidebarDragRef.current.latestWidth}px`);
+        sidebarDragRef.current.rafId = null;
+      });
+    }
+  }
+
+  function finishSidebarResize(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = sidebarDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.rafId != null) {
+      window.cancelAnimationFrame(drag.rafId);
+    }
+    const finalWidth = drag.latestWidth;
+    sidebarDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    document.body.classList.remove("is-resizing-sidebar");
+    workspaceRef.current?.classList.remove("is-resizing-sidebar");
+    commitSidebarWidth(finalWidth);
+  }
+
+  function handleSidebarResizeKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      commitSidebarWidth(sidebarWidth - 16);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      commitSidebarWidth(sidebarWidth + 16);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      commitSidebarWidth(MIN_SIDEBAR_WIDTH);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      commitSidebarWidth(MAX_SIDEBAR_WIDTH);
+    }
   }
 
   return (
@@ -710,6 +827,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           <div className="vault-actions">
             <div className="plus-menu-wrapper" ref={plusMenuRef}>
               <button
+                type="button"
                 onClick={() => setIsPlusMenuOpen((prev) => !prev)}
                 className="icon-btn primary-icon-btn"
                 title={isPlusMenuOpen ? undefined : "Create vault, new folder, or add module"}
@@ -722,6 +840,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               {isPlusMenuOpen && (
                 <div className="plus-dropdown">
                   <button
+                    type="button"
                     onClick={() => {
                       setIsPlusMenuOpen(false);
                       setIsVaultManagerOpen(true);
@@ -732,6 +851,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                   {vaultPath && (
                     <>
                       <button
+                        type="button"
                         onClick={() => {
                           setIsPlusMenuOpen(false);
                           handleCreateFolder();
@@ -740,6 +860,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                         <FolderIcon size={14} /> New Folder
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           setIsPlusMenuOpen(false);
                           handleAddModule();
@@ -755,6 +876,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
 
             {vaultPath && (
               <button
+                type="button"
                 onClick={() => scanVault(vaultPath)}
                 className="icon-btn secondary-icon-btn"
                 title="Refresh Vault Files"
@@ -772,12 +894,13 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
                 aria-label="Unlinked Notes"
                 onClick={() => setUnlinkedNotesOpen(true)}
               >
-                <FileIcon size={16} />
+                <NoteIcon size={16} />
               </button>
             )}
 
             {vaultPath && (
               <button
+                type="button"
                 onClick={() => setIsVaultManagerOpen(true)}
                 className="icon-btn secondary-icon-btn"
                 title="Switch / Manage Vaults"
@@ -789,6 +912,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
 
             {vaultPath && (
               <button
+                type="button"
                 onClick={handleClearVault}
                 className="icon-btn close-icon-btn"
                 title="Close Vault"
@@ -800,9 +924,11 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           </div>
 
           <button
+            type="button"
             onClick={() => setIsSettingsOpen(true)}
             className="icon-btn secondary-icon-btn"
             title="Open Settings"
+            aria-label="Open Settings"
           >
             <SettingsIcon size={18} />
           </button>
@@ -834,9 +960,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           </button>
           <button
             type="button"
-            className={`app-subheader-tab ${activeViewMode === "flashcards" ? "active" : ""}`}
-            aria-current={activeViewMode === "flashcards" ? "page" : undefined}
-            onClick={() => { setActiveNode(null); setActiveViewMode("flashcards"); }}
+            className={`app-subheader-tab ${!workspaceOpen && activeViewMode === "flashcards" ? "active" : ""}`}
+            aria-current={!workspaceOpen && activeViewMode === "flashcards" ? "page" : undefined}
+            onClick={() => { setWorkspaceOpen(false); setActiveNode(null); setActiveViewMode("flashcards"); }}
           >
             <BookIcon size={15} />
             <span>Flashcards</span>
@@ -865,17 +991,40 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
         </nav>
       )}
 
-      <div className="app-workspace" onWheel={handleWorkspaceWheel}>
+      <div
+        ref={workspaceRef}
+        className="app-workspace"
+        style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+      >
         {!isSidebarHidden && (
-          <aside className="app-sidebar is-opening">
-            <div className="sidebar-header">
-              <SidebarAcademicWidget onToggleSidebar={() => setIsSidebarHidden(true)} />
-            </div>
-            <div className="sidebar-content">
-              <SidebarCountersWidget />
-              <SidebarTodoList />
-            </div>
-          </aside>
+          <>
+            <aside className="app-sidebar is-opening">
+              <div className="sidebar-header">
+                <SidebarAcademicWidget onToggleSidebar={() => setIsSidebarHidden(true)} />
+              </div>
+              <div className="sidebar-content">
+                <SidebarCountersWidget />
+                <SidebarTodoList />
+              </div>
+            </aside>
+            <div
+              role="separator"
+              tabIndex={0}
+              className="sidebar-resize-handle"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              aria-valuemin={MIN_SIDEBAR_WIDTH}
+              aria-valuemax={MAX_SIDEBAR_WIDTH}
+              aria-valuenow={sidebarWidth}
+              title="Drag to resize sidebar (double-click to reset)"
+              onPointerDown={handleSidebarResizePointerDown}
+              onPointerMove={handleSidebarResizePointerMove}
+              onPointerUp={finishSidebarResize}
+              onPointerCancel={finishSidebarResize}
+              onDoubleClick={() => commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
+              onKeyDown={handleSidebarResizeKeyDown}
+            />
+          </>
         )}
 
         <main
@@ -890,7 +1039,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               <div className="empty-state no-vault-empty-state">
                 <h2>No Vault Selected</h2>
                 <p>Create a new vault or select an existing local course folder to get started.</p>
-                <button onClick={() => setIsVaultManagerOpen(true)} className="primary-btn large">
+                <button type="button" onClick={() => setIsVaultManagerOpen(true)} className="primary-btn large">
                   Open Vault Manager
                 </button>
               </div>
@@ -910,7 +1059,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           {loading && (
             <div className="loading-state" role="status" aria-live="polite">
               <span className="loading-spinner" aria-hidden="true" />
-              <p>Scanning vault directory tree...</p>
+              <p>Scanning vault directory tree…</p>
             </div>
           )}
 
@@ -933,14 +1082,18 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
 
                 <div className="view-toggle-button-group">
                   <button
+                    type="button"
                     className={`toggle-mode-btn ${activeViewMode === "bookshelf" ? "active" : ""}`}
+                    aria-pressed={activeViewMode === "bookshelf"}
                     onClick={() => setActiveViewMode("bookshelf")}
-                    title="Bookshelf Bookstore View"
+                    title="Bookshelf View"
                   >
                     <ShelfIcon size={14} /> Bookshelves
                   </button>
                   <button
+                    type="button"
                     className={`toggle-mode-btn ${activeViewMode === "tree" ? "active" : ""}`}
+                    aria-pressed={activeViewMode === "tree"}
                     onClick={() => setActiveViewMode("tree")}
                     title="Tree Explorer View"
                   >
@@ -976,7 +1129,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
               {activeViewMode === "flashcards" ? null : scanResult.root_nodes.length === 0 ? (
                 <div className="empty-state">
                   <p>{scanResult.hidden_items.length > 0 ? "No visible files or folders. Restore a hidden item above or add a module." : "No files or folders found in this vault."}</p>
-                  <button onClick={() => handleAddModule()} className="primary-btn">
+                  <button type="button" onClick={() => handleAddModule()} className="primary-btn">
                     Add First Module
                   </button>
                 </div>

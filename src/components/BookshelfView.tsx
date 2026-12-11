@@ -158,7 +158,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
         <div className="empty-bookshelf-notice">
           <BookIcon size={32} />
           <p>Your bookshelf is empty. Add a folder or course module to place items on your shelf.</p>
-          <button onClick={() => onAddFile()} className="primary-btn">
+          <button type="button" onClick={() => onAddFile()} className="primary-btn">
             Add First Module
           </button>
         </div>
@@ -267,32 +267,35 @@ const FolderShelf: React.FC<FolderShelfProps> = ({
     : undefined;
 
   return (
-    <div className={`shelf-wrapper ${isActionMenuOpen || isColorPickerOpen ? "has-open-actions" : ""}`} style={wrapperStyle}>
-      <header className={`shelf-header-blueprint ${isActionMenuOpen || isColorPickerOpen ? "has-open-actions" : ""} ${dropTarget?.path === folder.relative_path ? `drop-${dropTarget.position}` : ""}`} style={headerStyle}
-        onDragOver={(event) => {
-          if (!draggedFolder || draggedFolder.parent !== parentPath || draggedFolder.path === folder.relative_path) {
-            if (dropTarget?.path === folder.relative_path) onDropTarget(null);
-            return;
-          }
+    <div
+      className={`shelf-wrapper ${isActionMenuOpen || isColorPickerOpen ? "has-open-actions" : ""} ${dropTarget?.path === folder.relative_path ? `drop-${dropTarget.position}` : ""}`}
+      style={wrapperStyle}
+      onDragOver={(event) => {
+        if (!draggedFolder || draggedFolder.parent !== parentPath || draggedFolder.path === folder.relative_path) {
+          if (dropTarget?.path === folder.relative_path) onDropTarget(null);
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = event.currentTarget.getBoundingClientRect();
+        const position = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+        onDropTarget({ path: folder.relative_path, position });
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node) && dropTarget?.path === folder.relative_path) onDropTarget(null);
+      }}
+      onDrop={(event) => {
+        if (draggedFolder?.parent === parentPath && draggedFolder.path !== folder.relative_path) {
           event.preventDefault();
           event.stopPropagation();
           const rect = event.currentTarget.getBoundingClientRect();
-          const position = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
-          onDropTarget({ path: folder.relative_path, position });
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node) && dropTarget?.path === folder.relative_path) onDropTarget(null);
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (draggedFolder?.parent === parentPath && draggedFolder.path !== folder.relative_path) {
-            const rect = event.currentTarget.getBoundingClientRect();
-            onReorder(parentPath, siblings, draggedFolder.path, folder.relative_path, event.clientY < rect.top + rect.height / 2 ? "before" : "after");
-          }
+          onReorder(parentPath, siblings, draggedFolder.path, folder.relative_path, event.clientY < rect.top + rect.height / 2 ? "before" : "after");
           onDragFolder(null);
           onDropTarget(null);
-        }}>
+        }
+      }}
+    >
+      <header className={`shelf-header-blueprint ${currentColorObj ? "has-custom-color" : ""} ${isActionMenuOpen || isColorPickerOpen ? "has-open-actions" : ""}`} style={headerStyle}>
         <div className="shelf-title-plate">
           <button type="button" className="shelf-drag-handle" draggable={siblings.length > 1}
             aria-label={siblings.length > 1 ? `Drag to reorder ${folder.name}` : `${folder.name} has no sibling folders to reorder`}
@@ -305,14 +308,14 @@ const FolderShelf: React.FC<FolderShelfProps> = ({
               onDragFolder({ path: folder.relative_path, parent: parentPath });
             }}
             onDragEnd={() => { onDragFolder(null); onDropTarget(null); }}><GripIcon size={20} /></button>
-          <button type="button" className="shelf-chevron-badge" onClick={() => setIsExpanded((prev) => !prev)} aria-label={`${isExpanded ? "Collapse" : "Expand"} ${folder.name}`} aria-expanded={isExpanded}>
-            {isExpanded ? "▼" : "▶"}
-          </button>
-          <button type="button" className="folder-icon-emblem" onClick={() => setIsExpanded((prev) => !prev)} aria-label={`${isExpanded ? "Collapse" : "Expand"} ${folder.name}`} aria-expanded={isExpanded}>
-            <FolderIcon size={16} />
-          </button>
           <div className="shelf-title-wrapper">
-            <h3 className="shelf-title"><button ref={titleRef} type="button" className="shelf-title-button" onClick={() => setIsExpanded((prev) => !prev)} aria-expanded={isExpanded}>{folder.name}</button></h3>
+            <h3 className="shelf-title">
+              <button ref={titleRef} type="button" className="shelf-toggle-btn" onClick={() => setIsExpanded((prev) => !prev)} aria-expanded={isExpanded}>
+                <span className="shelf-chevron-badge" aria-hidden="true">{isExpanded ? "▼" : "▶"}</span>
+                <span className="folder-icon-emblem" aria-hidden="true"><FolderIcon size={16} /></span>
+                <span className="shelf-title-text">{folder.name}</span>
+              </button>
+            </h3>
             <span className="shelf-title-sub">{folder.children.length} {folder.children.length === 1 ? "ITEM" : "ITEMS"}</span>
           </div>
         </div>
@@ -426,6 +429,7 @@ const FolderShelf: React.FC<FolderShelfProps> = ({
               <div className="empty-shelf-row">
                 <span className="empty-shelf-text">(Shelf is currently empty)</span>
                 <button
+                  type="button"
                   onClick={() => onAddFile(folder.relative_path)}
                   className="shelf-add-link"
                 >
@@ -510,6 +514,7 @@ const ShelfSection: React.FC<ShelfSectionProps> = ({
 
         <div className="shelf-actions">
           <button
+            type="button"
             onClick={() => onAddFile(folderPath)}
             className="shelf-mini-btn"
             title="Add module to shelf"
@@ -584,6 +589,13 @@ const BookSpineItem: React.FC<BookSpineItemProps> = ({
   const [isTooltipVisible, setIsTooltipVisible] = useState(false);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
+  const tooltipRafRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (tooltipRafRef.current !== null) {
+      window.cancelAnimationFrame(tooltipRafRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     if (nearViewport || (ext !== "PDF" && ext !== "PPT" && ext !== "PPTX")) return;
@@ -621,7 +633,12 @@ const BookSpineItem: React.FC<BookSpineItemProps> = ({
 
   function updateTooltipPosition(event: React.MouseEvent<HTMLDivElement>) {
     pointerRef.current = { x: event.clientX, y: event.clientY };
-    positionTooltip();
+    if (tooltipRafRef.current === null) {
+      tooltipRafRef.current = window.requestAnimationFrame(() => {
+        tooltipRafRef.current = null;
+        positionTooltip();
+      });
+    }
   }
 
   useLayoutEffect(() => {
@@ -699,6 +716,14 @@ const BookSpineItem: React.FC<BookSpineItemProps> = ({
 
       <button type="button" className="book-spine-open"
         onClick={() => onSelectFile(node)}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            pointerRef.current = { x: rect.left + rect.width / 2, y: rect.top };
+            setIsTooltipVisible(true);
+          }
+        }}
+        onBlur={() => setIsTooltipVisible(false)}
         aria-label={`Open ${node.name}, ${ext} module, ${readingState}`}>
         <span className="book-spine-content">
           {coverUrl ? (

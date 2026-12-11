@@ -268,15 +268,25 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             <SearchIcon className="search-input-icon" size={18} />
             <input
               ref={inputRef}
-              type="text"
+              type="search"
+              role="textbox"
+              autoComplete="off"
               className="quick-search-input"
-              placeholder="Search files, PDF text, notes, or cards..."
+              placeholder="Search files, PDF text, notes, or cards…"
               aria-label="Search your vault"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
             {query && (
-              <button type="button" className="clear-query-btn" onClick={() => setQuery("")} aria-label="Clear search">
+              <button
+                type="button"
+                className="clear-query-btn"
+                onClick={() => {
+                  setQuery("");
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+              >
                 <CloseIcon size={14} />
               </button>
             )}
@@ -313,9 +323,9 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             aria-current={scope === "study" ? "page" : undefined} onClick={() => setScope("study")}>Notes &amp; Cards</button>
 
           {isSearchingPdfs && (
-            <div className="pdf-scanning-indicator">
-              <span className="scanning-dot" />
-              <span>Scanning vault PDFs...</span>
+            <div className="pdf-scanning-indicator" role="status" aria-live="polite">
+              <span className="scanning-dot" aria-hidden="true" />
+              <span>Scanning vault PDFs…</span>
             </div>
           )}
         </nav>
@@ -329,13 +339,13 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
               {vaultStatus === "unselected" ? (
                 <p>Choose a vault to search its courses and modules.</p>
               ) : vaultStatus === "loading" ? (
-                <p>Loading courses and modules...</p>
+                <p>Loading courses and modules…</p>
               ) : vaultStatus === "unavailable" ? (
                 <p>This vault is unavailable. Check its location or permissions, then refresh the library.</p>
               ) : rootNodes.length === 0 && scope !== "study" ? (
                 <p>This vault has no visible courses or modules to search.</p>
               ) : isSearchingPdfs ? (
-                <p>Searching text inside multiple PDFs in your vault...</p>
+                <p>Searching text inside multiple PDFs in your vault…</p>
               ) : !query.trim() && scope === "pdf-content" ? (
                 <p>Type at least two characters to search PDF text.</p>
               ) : (

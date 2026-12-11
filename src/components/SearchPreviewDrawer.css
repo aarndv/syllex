@@ -95,6 +95,7 @@
 .preview-drawer-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
@@ -178,6 +179,7 @@
 .meta-value {
   color: #ffffff;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .meta-value.path {
@@ -208,6 +210,7 @@
   margin: 0;
   font-weight: 600;
   color: #ffffff;
+  font-variant-numeric: tabular-nums;
 }
 
 .preview-children-list {
@@ -242,6 +245,11 @@
   margin: 0;
   font-weight: 600;
   color: #ffffff;
+}
+
+.preview-snippet-quote {
+  font-style: italic;
+  color: #6ee7b7;
 }
 
 .pdf-quick-stats,
@@ -341,6 +349,10 @@ html[data-theme="light"] .preview-text {
   color: #143222;
 }
 
+html[data-theme="light"] .preview-snippet-quote {
+  color: #14532d;
+}
+
 html[data-theme="light"] .preview-child-item,
 html[data-theme="light"] .pdf-quick-stats,
 html[data-theme="light"] .ppt-quick-stats,
@@ -351,4 +363,11 @@ html[data-theme="light"] .md-quick-stats {
 html[data-theme="light"] .preview-drawer-footer {
   background-color: #eee9df;
   border-top-color: #143222;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-preview-drawer-backdrop,
+  .search-preview-drawer {
+    animation: none;
+  }
 }

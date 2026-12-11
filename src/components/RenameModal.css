@@ -2,6 +2,12 @@
 .rename-modal-container {
   max-width: 480px;
   width: 90%;
+  background-color: #0d2217;
+  color: #e2f0d9;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+  overflow: hidden;
   animation: renameModalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -130,14 +136,18 @@
   color: var(--color-text-bright, #ffffff);
   font-size: 0.95rem;
   font-family: inherit;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .rename-input:focus {
-  outline: none;
   border-color: var(--app-focus-ring);
   box-shadow: 0 0 0 3px rgb(142 188 149 / 0.2);
   background-color: rgba(0, 0, 0, 0.4);
+}
+
+.rename-input:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 1px;
 }
 
 .rename-ext-badge {
@@ -175,9 +185,43 @@
 }
 
 /* Light Mode Variations */
+html[data-theme="light"] .rename-modal-container {
+  background-color: #fbf9f4;
+  color: #143222;
+  border-color: #143222;
+  box-shadow: 0 18px 46px rgba(20, 50, 34, 0.22);
+}
+
 html[data-theme="light"] .rename-modal-header {
   background-color: #eee9df;
   border-bottom-color: #143222;
+}
+
+html[data-theme="light"] .rename-modal-header .modal-title-text h2 {
+  color: #143222;
+}
+
+html[data-theme="light"] .rename-modal-header .modal-subtitle {
+  color: #244230;
+}
+
+html[data-theme="light"] .rename-modal-header .close-btn {
+  color: #143222;
+}
+
+html[data-theme="light"] .rename-input:focus {
+  background-color: #ffffff;
+}
+
+html[data-theme="light"] .rename-modal-footer {
+  background-color: #eee9df;
+  border-top-color: #143222;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rename-modal-container {
+    animation: none;
+  }
 }
 
 html[data-theme="light"] .rename-target-info {
@@ -207,9 +251,4 @@ html[data-theme="light"] .rename-ext-badge {
   background-color: #eee9df;
   border-color: #143222;
   color: #143222;
-}
-
-html[data-theme="light"] .rename-modal-footer {
-  background-color: #eee9df;
-  border-top-color: #143222;
 }

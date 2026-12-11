@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { invalidatePdfIndex } from "../utils/pdfSearch";
 import { reportError } from "../utils/errorNotifications";
+import { useDialogA11y } from "../utils/useDialogA11y";
 import { open } from "@tauri-apps/plugin-dialog";
 import { save } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
@@ -142,6 +143,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [exportBusy, setExportBusy] = useState(false);
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
   const [exportMessage, setExportMessage] = useState("");
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen: true,
+    onClose,
+    containerRef: dialogRef,
+    canClose: !exportBusy,
+  });
 
   async function startExport() {
     if (!vaultPath || exportBusy) return;
@@ -246,7 +255,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="modal-backdrop" onClick={exportBusy ? undefined : onClose}>
-      <div className="settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
         <header className="settings-modal-header">
           <div>
             <h2 id="settings-title">Application Settings</h2>
@@ -391,7 +400,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   placeholder="e.g. 45"
                   value={academicData.manualTrimesterPercent ?? ""}
                   onChange={(e) => {
-                    const val = e.target.value === "" ? null : parseInt(e.target.value, 10);
+                    const parsed = parseInt(e.target.value, 10);
+                    const val = e.target.value === "" || Number.isNaN(parsed) ? null : parsed;
                     handleAcademicChange("manualTrimesterPercent", val);
                   }}
                   className="setting-text-input"
@@ -408,6 +418,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <h4 className="setting-label">Interface theme</h4>
             <div className="setting-options-grid">
               <button
+                type="button"
                 className={`option-card ${localSettings.theme === "light" ? "selected" : ""}`}
                 aria-pressed={localSettings.theme === "light"}
                 onClick={() => handleChange("theme", "light")}
@@ -416,6 +427,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {localSettings.theme === "light" && <CheckIcon size={14} />}
               </button>
               <button
+                type="button"
                 className={`option-card ${localSettings.theme === "dark" ? "selected" : ""}`}
                 aria-pressed={localSettings.theme === "dark"}
                 onClick={() => handleChange("theme", "dark")}
@@ -424,6 +436,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {localSettings.theme === "dark" && <CheckIcon size={14} />}
               </button>
               <button
+                type="button"
                 className={`option-card ${localSettings.theme === "system" ? "selected" : ""}`}
                 aria-pressed={localSettings.theme === "system"}
                 onClick={() => handleChange("theme", "system")}
@@ -439,6 +452,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <h4 className="setting-label">Typography style</h4>
             <div className="setting-options-grid">
               <button
+                type="button"
                 className={`option-card ${localSettings.fontStyle === "serif" ? "selected" : ""}`}
                 aria-pressed={localSettings.fontStyle === "serif"}
                 onClick={() => handleChange("fontStyle", "serif")}
@@ -447,6 +461,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {localSettings.fontStyle === "serif" && <CheckIcon size={14} />}
               </button>
               <button
+                type="button"
                 className={`option-card ${localSettings.fontStyle === "sans" ? "selected" : ""}`}
                 aria-pressed={localSettings.fontStyle === "sans"}
                 onClick={() => handleChange("fontStyle", "sans")}
@@ -455,6 +470,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {localSettings.fontStyle === "sans" && <CheckIcon size={14} />}
               </button>
               <button
+                type="button"
                 className={`option-card ${localSettings.fontStyle === "mono" ? "selected" : ""}`}
                 aria-pressed={localSettings.fontStyle === "mono"}
                 onClick={() => handleChange("fontStyle", "mono")}
@@ -470,6 +486,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <h4 className="setting-label">Font size</h4>
             <div className="setting-options-grid">
               <button
+                type="button"
                 className={`option-card ${localSettings.fontSize === "small" ? "selected" : ""}`}
                 aria-pressed={localSettings.fontSize === "small"}
                 onClick={() => handleChange("fontSize", "small")}
@@ -478,6 +495,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {localSettings.fontSize === "small" && <CheckIcon size={14} />}
               </button>
               <button
+                type="button"
                 className={`option-card ${localSettings.fontSize === "medium" ? "selected" : ""}`}
                 aria-pressed={localSettings.fontSize === "medium"}
                 onClick={() => handleChange("fontSize", "medium")}
@@ -486,6 +504,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {localSettings.fontSize === "medium" && <CheckIcon size={14} />}
               </button>
               <button
+                type="button"
                 className={`option-card ${localSettings.fontSize === "large" ? "selected" : ""}`}
                 aria-pressed={localSettings.fontSize === "large"}
                 onClick={() => handleChange("fontSize", "large")}

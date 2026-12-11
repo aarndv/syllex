@@ -1,6 +1,7 @@
 import { useErrorState } from "../utils/errorNotifications";
 import React, { useState, useEffect, useRef } from "react";
 import { FolderIcon, FileIcon, PencilIcon, CloseIcon } from "./Icons";
+import { useDialogA11y } from "../utils/useDialogA11y";
 import "./RenameModal.css";
 
 interface RenameModalProps {
@@ -21,7 +22,16 @@ export const RenameModal: React.FC<RenameModalProps> = ({
   const [nameInput, setNameInput] = useState<string>("");
   const [error, setError] = useErrorState();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useDialogA11y({
+    isOpen,
+    onClose: onCancel,
+    containerRef: dialogRef,
+    initialFocusRef: inputRef,
+    canClose: !isSubmitting,
+  });
 
   useEffect(() => {
     if (!isOpen) {
@@ -75,8 +85,9 @@ export const RenameModal: React.FC<RenameModalProps> = ({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
+    <div className="modal-backdrop" onClick={isSubmitting ? undefined : onCancel}>
       <div
+        ref={dialogRef}
         className="modal-container rename-modal-container"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -98,7 +109,9 @@ export const RenameModal: React.FC<RenameModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onCancel}
+            disabled={isSubmitting}
             className="icon-btn close-btn"
             title="Cancel"
             aria-label="Close modal"
@@ -158,7 +171,7 @@ export const RenameModal: React.FC<RenameModalProps> = ({
               className="primary-btn"
               disabled={isSubmitting || !nameInput.trim()}
             >
-              {isSubmitting ? "Saving..." : "Save Display Name"}
+              {isSubmitting ? "Saving…" : "Save Display Name"}
             </button>
           </footer>
         </form>
