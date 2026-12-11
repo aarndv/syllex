@@ -151,7 +151,7 @@ export const SidebarCountersWidget: React.FC = () => {
           title={isAdding ? "Cancel adding" : "Add new counter"}
           aria-label={isAdding ? "Cancel adding counter" : "Add new counter"}
         >
-          {isAdding ? <CloseIcon size={11} /> : <PlusIcon size={11} />}
+          {isAdding ? <CloseIcon size={14} /> : <PlusIcon size={14} />}
         </button>
       </div>
       {/* Compact Add Counter Form */}
