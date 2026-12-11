@@ -1,4 +1,4 @@
-import type { VaultNode, VaultScanResult } from "../types/vault";
+import type { ModuleFileType, VaultNode, VaultScanResult } from "../types/vault";
 
 const ROOT = "/Browser Demo Vault";
 const LIBRARY = "Study Materials";
@@ -7,21 +7,12 @@ const MATHEMATICS = `${LIBRARY}/Mathematics 204`;
 const HISTORY = `${LIBRARY}/History 310`;
 const encoder = new TextEncoder();
 
-function makePdf(title: string, course: string): number[] {
-  const pages = [
-    {
-      heading: title,
-      lines: [course, "This sample document has three pages.", "Use the reader toolbar to move between pages."],
-    },
-    {
-      heading: "Key ideas",
-      lines: [`Review the core concepts from ${course}.`, `Notice how each idea connects to ${title}.`, "Add highlights or notes as you read."],
-    },
-    {
-      heading: "Review prompts",
-      lines: ["What is the central takeaway?", "Which detail would you like to revisit?", "Can you summarize the topic in one sentence?"],
-    },
-  ];
+interface PdfPageSpec {
+  heading: string;
+  lines: string[];
+}
+
+function buildPdfBytes(pages: PdfPageSpec[], width: number, height: number): number[] {
   const escapePdfText = (text: string) => text.replace(/[\\()]/g, "\\$&");
   const firstPageObjectId = 3;
   const fontObjectId = firstPageObjectId + pages.length * 2;
@@ -37,7 +28,7 @@ function makePdf(title: string, course: string): number[] {
     const textLines = [
       "BT",
       "/F1 22 Tf",
-      "72 720 Td",
+      `72 ${height - 72} Td`,
       `(${escapePdfText(page.heading)}) Tj`,
       "/F1 12 Tf",
       ...page.lines.flatMap((line) => ["0 -30 Td", `(${escapePdfText(line)}) Tj`]),
@@ -45,7 +36,7 @@ function makePdf(title: string, course: string): number[] {
       `BT /F1 10 Tf 72 40 Td (Page ${index + 1} of ${pages.length}) Tj ET`,
     ].join("\n");
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontObjectId} 0 R >> >> /Contents ${contentObjectId} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 ${fontObjectId} 0 R >> >> /Contents ${contentObjectId} 0 R >>`,
       `<< /Length ${encoder.encode(textLines).length} >>\nstream\n${textLines}\nendstream`,
     );
   });
@@ -64,7 +55,42 @@ function makePdf(title: string, course: string): number[] {
   return Array.from(encoder.encode(pdf));
 }
 
+function makePdf(title: string, course: string): number[] {
+  return buildPdfBytes([
+    {
+      heading: title,
+      lines: [course, "This sample document has three pages.", "Use the reader toolbar to move between pages."],
+    },
+    {
+      heading: "Key ideas",
+      lines: [`Review the core concepts from ${course}.`, `Notice how each idea connects to ${title}.`, "Add highlights or notes as you read."],
+    },
+    {
+      heading: "Review prompts",
+      lines: ["What is the central takeaway?", "Which detail would you like to revisit?", "Can you summarize the topic in one sentence?"],
+    },
+  ], 612, 792);
+}
+
+function makeSlidePdf(title: string, course: string, format: "PPT" | "PPTX"): number[] {
+  return buildPdfBytes([
+    {
+      heading: title,
+      lines: [`${course} (${format} slide deck preview)`, "Slide 1: Overview and learning objectives.", "Switch between single-page and continuous view to browse slides."],
+    },
+    {
+      heading: "Core Concepts",
+      lines: [`Main frameworks covered in ${title}.`, "Compare definitions, diagrams, and worked examples.", "Open Companion Notes to jot down lecture takeaways."],
+    },
+    {
+      heading: "Discussion & Recap",
+      lines: ["Summarize the three most important points from this deck.", "Flag any slide you want to turn into flashcards.", "Review before the next seminar."],
+    },
+  ], 792, 594);
+}
+
 const documents = new Map<string, number[]>();
+const markdownDocuments = new Map<string, string>();
 
 function file(folder: string, name: string, course: string): VaultNode {
   const relativePath = folder ? `${folder}/${name}` : name;
@@ -75,6 +101,32 @@ function file(folder: string, name: string, course: string): VaultNode {
     relative_path: relativePath,
     node_type: { File: "Pdf" },
     size_bytes: bytes.length,
+    children: [],
+  };
+}
+
+function presentationFile(folder: string, name: string, course: string, type: Extract<ModuleFileType, "Ppt" | "Pptx">): VaultNode {
+  const relativePath = folder ? `${folder}/${name}` : name;
+  const title = name.replace(/\.pptx?$/i, "");
+  const bytes = makeSlidePdf(title, course, type === "Ppt" ? "PPT" : "PPTX");
+  documents.set(relativePath, bytes);
+  return {
+    name,
+    relative_path: relativePath,
+    node_type: { File: type },
+    size_bytes: bytes.length,
+    children: [],
+  };
+}
+
+function markdownFile(folder: string, name: string, content: string): VaultNode {
+  const relativePath = folder ? `${folder}/${name}` : name;
+  markdownDocuments.set(relativePath, content);
+  return {
+    name,
+    relative_path: relativePath,
+    node_type: { File: "Md" },
+    size_bytes: encoder.encode(content).length,
     children: [],
   };
 }
@@ -93,24 +145,92 @@ const scan: VaultScanResult = {
   root_nodes: [
     folder("", LIBRARY, [
       file(LIBRARY, "Welcome to the Demo.pdf", "Browser-only sample vault"),
+      presentationFile(LIBRARY, "Orientation Deck.pptx", "Browser-only sample vault", "Pptx"),
+      markdownFile(
+        LIBRARY,
+        "Study Guide.md",
+        [
+          "# Syllex Browser Demo Study Guide",
+          "",
+          "Welcome to the sample vault! It includes examples of every supported study format:",
+          "",
+          "| Format | Extension | Use Case |",
+          "| --- | --- | --- |",
+          "| PDF | `.pdf` | Textbooks, syllabi, and problem sets |",
+          "| PowerPoint | `.pptx` / `.ppt` | Lecture slide decks |",
+          "| Markdown | `.md` | Formula sheets, lab notes, and summaries |",
+          "",
+          "## Quick Tips",
+          "- Open **Workspace** to read PDFs and presentations side by side.",
+          "- Use **Companion Notes** on any module to record takeaways.",
+          "- Toggle **Explorer Tree** or **Bookshelves** to browse your vault.",
+        ].join("\n"),
+      ),
       folder(LIBRARY, "Biology 101", [
         file(BIOLOGY, "Course Outline.pdf", "Biology 101"),
+        markdownFile(
+          BIOLOGY,
+          "Lab Safety Notes.md",
+          [
+            "# Biology 101 — Lab Safety Notes",
+            "",
+            "> Always wear goggles and lab coats when handling stains or live cultures.",
+            "",
+            "## Pre-Lab Checklist",
+            "- [x] Review microscope focusing procedure",
+            "- [x] Label all prepared slides clearly",
+            "- [ ] Log observations in your lab notebook",
+          ].join("\n"),
+        ),
         folder(BIOLOGY, "Lectures", [
           file(`${BIOLOGY}/Lectures`, "Cells and Tissues.pdf", "Biology 101"),
+          presentationFile(`${BIOLOGY}/Lectures`, "Cell Division Slides.pptx", "Biology 101", "Pptx"),
           file(`${BIOLOGY}/Lectures`, "Genetics Basics.pdf", "Biology 101"),
+          presentationFile(`${BIOLOGY}/Lectures`, "Mendelian Inheritance.ppt", "Biology 101", "Ppt"),
         ]),
       ]),
       folder(LIBRARY, "Mathematics 204", [
         file(MATHEMATICS, "Syllabus.pdf", "Mathematics 204"),
+        markdownFile(
+          MATHEMATICS,
+          "Formula Sheet.md",
+          [
+            "# Mathematics 204 — Formula Sheet",
+            "",
+            "## Differentiation Rules",
+            "- Power rule: `d/dx (x^n) = n * x^(n - 1)`",
+            "- Product rule: `(fg)' = f'g + fg'`",
+            "- Chain rule: `d/dx f(g(x)) = f'(g(x)) * g'(x)`",
+            "",
+            "## Fundamental Theorem of Calculus",
+            "If `F'(x) = f(x)` on `[a, b]`, then the definite integral from `a` to `b` equals `F(b) - F(a)`.",
+          ].join("\n"),
+        ),
         folder(MATHEMATICS, "Problem Sets", [
           file(`${MATHEMATICS}/Problem Sets`, "Limits Practice.pdf", "Mathematics 204"),
           file(`${MATHEMATICS}/Problem Sets`, "Derivatives Practice.pdf", "Mathematics 204"),
+          presentationFile(`${MATHEMATICS}/Problem Sets`, "Integration Walkthrough.pptx", "Mathematics 204", "Pptx"),
         ]),
       ]),
       folder(LIBRARY, "History 310", [
         file(HISTORY, "Reading List.pdf", "History 310"),
+        presentationFile(HISTORY, "Timeline Overview.ppt", "History 310", "Ppt"),
         folder(HISTORY, "Primary Sources", [
           file(`${HISTORY}/Primary Sources`, "Archive Notes.pdf", "History 310"),
+          markdownFile(
+            `${HISTORY}/Primary Sources`,
+            "Treaty Summary.md",
+            [
+              "# Primary Source — Treaty Summary",
+              "",
+              "## Context",
+              "Drafted following regional trade negotiations, establishing shared maritime access and customs duties.",
+              "",
+              "## Questions for Seminar",
+              "1. Which signatory gained the most leverage from Article IV?",
+              "2. How did local merchants respond in the following decade?",
+            ].join("\n"),
+          ),
         ]),
       ]),
     ]),
@@ -150,11 +270,17 @@ export function installBrowserMockVault() {
             localStorage.setItem("syllex_demo_folder_orders", JSON.stringify(Object.fromEntries(folderOrders)));
             return null;
           case "list_subvaults":
-            return [{ name: "Browser Demo Vault", path: ROOT, file_count: documents.size }];
-          case "read_module_bytes": {
+            return [{ name: "Browser Demo Vault", path: ROOT, file_count: documents.size + markdownDocuments.size }];
+          case "read_module_bytes":
+          case "convert_ppt_to_pdf": {
             const bytes = documents.get(path);
-            if (!bytes) throw new Error(`Demo PDF not found: ${path}`);
+            if (!bytes) throw new Error(`Demo document not found: ${path}`);
             return bytes;
+          }
+          case "read_markdown_module": {
+            const content = markdownDocuments.get(path);
+            if (content === undefined) throw new Error(`Demo markdown module not found: ${path}`);
+            return { content };
           }
           case "get_reading_progress":
             return readingProgress.get(path) ?? null;
@@ -163,7 +289,7 @@ export function installBrowserMockVault() {
             return null;
           case "open_companion_note": {
             const module = String(args.module ?? "");
-            if (!documents.has(module)) throw new Error("Demo module not found");
+            if (!documents.has(module) && !markdownDocuments.has(module)) throw new Error("Demo module not found");
             let note = notes.get(module);
             if (!note) { note = { id: module, module, content: "", revision: "0" }; notes.set(module, note); keepNotes(); }
             return { ...note };
