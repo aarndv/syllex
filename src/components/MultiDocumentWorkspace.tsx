@@ -10,6 +10,7 @@ import type { VaultNode } from "../types/vault";
 import type { WorkspacePaneState, WorkspaceState } from "../types/workspace";
 import { minimumLayoutSize, movePane, paneIds, paneRects, removePane, resizeSplit, splitDividers, type WorkspaceSide } from "../utils/workspaceLayout";
 import { toUserFacingError } from "../utils/userFacingError";
+import { canWheelFlipSinglePage } from "../utils/singlePageWheel";
 import { ArrangeDrawerIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CloseIcon, ContinuousModeIcon, DuplicateIcon, EraserIcon, ExpandIcon, FileIcon, FolderIcon, GripIcon, HighlighterIcon, PageModeIcon, PlusIcon, ReadingRulerIcon, SettingsIcon } from "./Icons";
 import "./PdfViewer.css";
 import "./MultiDocumentWorkspace.css";
@@ -678,7 +679,7 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
 
   function handleReadingWheel(event: React.WheelEvent<HTMLDivElement>) {
     if (!selected || pane.continuous || !pdfDoc || event.ctrlKey || event.metaKey
-      || !(event.target instanceof Element) || !event.target.closest(".pdfjs-viewer-shell")) {
+      || !canWheelFlipSinglePage(event.target)) {
       pageWheelAccumulatorRef.current = 0;
       return;
     }

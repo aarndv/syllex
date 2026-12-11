@@ -1,4 +1,5 @@
 import { useErrorState } from "../utils/errorNotifications";
+import { canWheelFlipSinglePage } from "../utils/singlePageWheel";
 import React, { useEffect, useId, useRef, useState, useMemo, useCallback } from "react";
 import { pdfjsLib, getPdfDocumentParams } from "../utils/pdfInit";
 import { invoke } from "@tauri-apps/api/core";
@@ -738,10 +739,14 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
         }
       } else if (!isContinuousScrollRef.current) {
         // ── Plain wheel in single-page mode → page flip ───────────────────
-        // Accumulate scroll distance; flip the page once enough has built up.
-        // A short cooldown (300 ms) prevents runaway multi-page jumps on
-        // fast trackpads. The PDF.js container itself has no scrollable
-        // content in single-page mode so we don't need to preventDefault.
+        // Only flip pages when the current page fits within the vertical
+        // viewport. If the page overflows vertically, let the wheel scroll
+        // within the page without jumping to the next/previous page.
+        if (!canWheelFlipSinglePage(e.target)) {
+          pageFlipAccumulatorRef.current = 0;
+          return;
+        }
+
         let delta = e.deltaY;
         if (e.deltaMode === 1) delta *= 33;
         else if (e.deltaMode === 2) delta *= 500;
