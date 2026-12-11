@@ -8,7 +8,9 @@
   min-height: 0;
   color: #f5f3ec;
   background: #0d1f14;
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--app-font-family);
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .multi-workspace-header {
@@ -55,10 +57,15 @@
 
 .multi-workspace-overlay button,
 .multi-workspace-overlay select {
-  border: 1px solid #597360;
-  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
   color: inherit;
-  background: #294635;
+  background: #244030;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.multi-workspace-overlay select::picker-icon {
+  display: none;
 }
 
 .multi-workspace-overlay select option {
@@ -138,11 +145,25 @@
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  padding-right: 2.1rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23d2ddcf' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  height: 30px;
+  min-height: 30px;
+  line-height: 28px;
+  padding: 0 1.85rem 0 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  background-color: #1b3627;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.8rem center;
-  background-size: 12px 8px;
+  background-position: right 0.55rem center;
+  background-size: 11px;
+}
+.multi-workspace-actions label > select:hover,
+.workspace-arrange-bar select:hover {
+  background-color: #244c37;
+  border-color: rgba(255, 255, 255, 0.55);
 }
 
 .workspace-arrange-bar {
@@ -324,19 +345,30 @@
   box-sizing: border-box;
   height: 28px;
   min-height: 28px;
-  padding: 0 0.4rem;
-  line-height: 1;
+  padding: 0 0.45rem;
 }
 .workspace-pane-controls select {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
   max-width: 9rem;
-  padding-right: 1.5rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23d2ddcf' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  padding: 0 1.6rem 0 0.55rem;
+  line-height: 26px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  background-color: #1b3627;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e2f0d9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.45rem center;
-  background-size: 10px 7px;
+  background-size: 11px;
+}
+.workspace-pane-controls select:hover {
+  background-color: #244c37;
+  border-color: rgba(255, 255, 255, 0.5);
 }
 .workspace-pane-controls button { display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; }
 .workspace-pane-controls button[aria-pressed="true"] { border-color: transparent; background: transparent; color: var(--app-focus-ring); }
@@ -439,10 +471,10 @@
   pointer-events: auto;
 }
 .workspace-drop-zone:hover { background: #356445e6; }
-.workspace-drop-zone.side-left { left: 1.5%; top: 20%; width: 24%; height: 60%; }
-.workspace-drop-zone.side-right { right: 1.5%; top: 20%; width: 24%; height: 60%; }
-.workspace-drop-zone.side-top { left: 20%; top: 1.5%; width: 60%; height: 22%; }
-.workspace-drop-zone.side-bottom { left: 20%; bottom: 1.5%; width: 60%; height: 22%; }
+.workspace-drop-zone.side-left { left: 2%; top: 23%; bottom: 23%; width: 20%; }
+.workspace-drop-zone.side-right { right: 2%; top: 23%; bottom: 23%; width: 20%; }
+.workspace-drop-zone.side-top { left: 24%; right: 24%; top: 2%; height: 19%; }
+.workspace-drop-zone.side-bottom { left: 24%; right: 24%; bottom: 2%; height: 19%; }
 .workspace-pane-drag-preview {
   position: fixed;
   top: 0;

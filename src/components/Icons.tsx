@@ -622,6 +622,26 @@ export const NoteIcon: React.FC<IconProps> = ({ className = "", size = 16, color
   </svg>
 );
 
+export const ReadingRulerIcon: React.FC<IconProps> = ({ className = "", size = 16, color = "currentColor" }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`inline-icon ${className}`}
+    aria-hidden="true"
+  >
+    <line x1="4" y1="5" x2="18" y2="5" opacity="0.55" />
+    <rect x="2" y="9" width="20" height="6" rx="1.5" fill={color} fillOpacity="0.2" />
+    <line x1="6" y1="12" x2="18" y2="12" />
+    <line x1="4" y1="19" x2="15" y2="19" opacity="0.55" />
+  </svg>
+);
+
 
 
 

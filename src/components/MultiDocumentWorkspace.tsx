@@ -10,7 +10,7 @@ import type { VaultNode } from "../types/vault";
 import type { WorkspacePaneState, WorkspaceState } from "../types/workspace";
 import { minimumLayoutSize, movePane, paneIds, paneRects, removePane, resizeSplit, splitDividers, type WorkspaceSide } from "../utils/workspaceLayout";
 import { toUserFacingError } from "../utils/userFacingError";
-import { ArrangeDrawerIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CloseIcon, ContinuousModeIcon, DuplicateIcon, EraserIcon, ExpandIcon, FileIcon, FolderIcon, GripIcon, HighlighterIcon, PageModeIcon, PlusIcon, ScrollIcon, SettingsIcon } from "./Icons";
+import { ArrangeDrawerIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CloseIcon, ContinuousModeIcon, DuplicateIcon, EraserIcon, ExpandIcon, FileIcon, FolderIcon, GripIcon, HighlighterIcon, PageModeIcon, PlusIcon, ReadingRulerIcon, SettingsIcon } from "./Icons";
 import "./PdfViewer.css";
 import "./MultiDocumentWorkspace.css";
 
@@ -814,7 +814,7 @@ function WorkspacePane({ vaultRoot, pane, highlightRevision, onHighlightChanged,
             onClick={() => { setOptionsOpen((open) => optionsSection === "view" ? !open : true); setOptionsSection("view"); }}>…</button>}
           <button type="button" onClick={() => { setReadingRulerEnabled((enabled) => !enabled); setOptionsOpen(false); }}
             aria-pressed={readingRulerEnabled} aria-label={`Reading ruler for ${pane.node.name}`}
-            title="Toggle reading ruler" disabled={loading || !!error || !pdfDoc}><ScrollIcon size={15} /></button>
+            title="Toggle reading ruler" disabled={loading || !!error || !pdfDoc}><ReadingRulerIcon size={15} /></button>
           <button type="button" ref={rulerSettingsButtonRef} aria-label={`Customize reading ruler for ${pane.node.name}`}
             aria-expanded={optionsOpen && optionsSection === "ruler"} title="Customize reading ruler"
             disabled={loading || !!error || !pdfDoc}

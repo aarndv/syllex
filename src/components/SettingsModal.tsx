@@ -10,7 +10,7 @@ import { FolderIcon, CloseIcon, CheckIcon } from "./Icons";
 import "./SettingsModal.css";
 
 export type ThemeSetting = "light" | "dark" | "system";
-export type FontStyleSetting = "serif" | "sans" | "mono";
+export type FontStyleSetting = "sans" | "mono";
 export type FontSizeSetting = "small" | "medium" | "large";
 
 export interface AppSettings {
@@ -453,20 +453,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="setting-options-grid">
               <button
                 type="button"
-                className={`option-card ${localSettings.fontStyle === "serif" ? "selected" : ""}`}
-                aria-pressed={localSettings.fontStyle === "serif"}
-                onClick={() => handleChange("fontStyle", "serif")}
-              >
-                <span style={{ fontFamily: "Georgia, serif" }}>Academic Serif</span>
-                {localSettings.fontStyle === "serif" && <CheckIcon size={14} />}
-              </button>
-              <button
-                type="button"
                 className={`option-card ${localSettings.fontStyle === "sans" ? "selected" : ""}`}
                 aria-pressed={localSettings.fontStyle === "sans"}
                 onClick={() => handleChange("fontStyle", "sans")}
               >
-                <span style={{ fontFamily: "system-ui, sans-serif" }}>Modern Sans-Serif</span>
+                <span style={{ fontFamily: "var(--app-font-family)" }}>Modern Sans-Serif</span>
                 {localSettings.fontStyle === "sans" && <CheckIcon size={14} />}
               </button>
               <button

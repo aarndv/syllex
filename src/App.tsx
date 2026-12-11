@@ -206,6 +206,9 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
       try {
         const parsed = JSON.parse(saved) as Partial<AppSettings> | null;
         const restored = { ...DEFAULT_SETTINGS, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+        if ((restored.fontStyle as string) === "serif") {
+          restored.fontStyle = "sans";
+        }
         if (restored.yearProgressGreeting === "{percent}% of the year complete — keep going!") {
           restored.yearProgressGreeting = "";
         }

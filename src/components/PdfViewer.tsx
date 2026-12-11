@@ -9,7 +9,7 @@ import {
   FolderIcon,
   CloseIcon,
   RefreshIcon,
-  ScrollIcon,
+  ReadingRulerIcon,
   HighlighterIcon,
   PageModeIcon,
   ContinuousModeIcon,
@@ -1268,7 +1268,7 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({
                   title="Toggle reading ruler" aria-pressed={readingRulerEnabled}
                   disabled={loading || !!error || !pdfDoc}
                   onClick={() => { setReadingRulerEnabled((enabled) => !enabled); setReadingRulerSettingsOpen(false); }}>
-                  <ScrollIcon size={16} /><span>Reading ruler</span>
+                  <ReadingRulerIcon size={16} /><span>Reading ruler</span>
                 </button>
                 <button type="button" className="toolbar-menu-icon-button reading-ruler-settings-btn"
                   aria-label="Customize reading ruler" title="Customize reading ruler"

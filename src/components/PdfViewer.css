@@ -699,9 +699,11 @@ html[data-theme="light"] .pdf-highlight-palette {
   width: auto;
   min-width: 0;
   height: 30px;
-  padding-right: 1.5rem;
-  padding-left: 0.45rem;
-  font-size: 0.72rem;
+  line-height: 28px;
+  padding: 0 1.75rem 0 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 6px;
 }
 
 .toolbar-menu-zoom-field {
@@ -712,15 +714,18 @@ html[data-theme="light"] .pdf-highlight-palette {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  flex: 0 1 72px;
-  width: 72px;
+  flex: 0 1 78px;
+  width: 78px;
   min-width: 0;
   height: 28px;
-  padding-right: 1.15rem;
-  padding-left: 0.2rem;
+  line-height: 26px;
+  padding: 0 1.45rem 0 0.45rem;
   border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
   color: inherit;
-  text-align: center;
+  text-align: left;
+  font-family: var(--app-font-family);
+  font-variant-numeric: tabular-nums;
 }
 
 .toolbar-tools-panel .toolbar-menu-zoom-field .zoom-select:hover {
@@ -897,23 +902,29 @@ html[data-theme="light"] .pdf-highlight-palette {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  background-color: transparent;
+  background-color: #1b3627;
   color: #e2f0d9;
-  border: none;
-  font-family: monospace;
-  font-size: 0.82rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-family: var(--app-font-family);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
   font-weight: 600;
-  padding: 0 1.25rem 0 0.4rem;
-  height: 26px;
+  padding: 0 1.5rem 0 0.55rem;
+  height: 28px;
   line-height: 26px;
   cursor: pointer;
   outline: none;
-  border-radius: 4px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23e2f0d9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  border-radius: 6px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e2f0d9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.25rem center;
-  background-size: 10px;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  background-position: right 0.45rem center;
+  background-size: 11px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.zoom-select::picker-icon,
+.view-mode-select::picker-icon {
+  display: none;
 }
 
 .zoom-select:hover {
@@ -964,8 +975,9 @@ html[data-theme="light"] .pdf-highlight-palette {
   background-color: #1b3627;
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  padding: 0 2rem 0 0.75rem;
-  height: 32px;
+  padding: 0 1.85rem 0 0.65rem;
+  height: 30px;
+  line-height: 28px;
   border-radius: 6px;
   font-family: inherit;
   font-size: 0.82rem;
@@ -1077,7 +1089,7 @@ html[data-theme="light"] .pdf-highlight-palette {
   background: #142a1d;
   color: #fbf9f4;
   border: 0;
-  font-family: Georgia, serif;
+  font-family: var(--app-font-family);
 }
 .pdf-page-sidebar.dock-left { left: 0; }
 .pdf-page-sidebar.dock-right { right: 0; }

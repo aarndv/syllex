@@ -1453,31 +1453,6 @@ html[data-theme="dark"] .tree-menu-panel .tree-menu-delete:hover {
 /* User Settings Overrides */
 
 /* Font Style Settings */
-html[data-font-style="serif"],
-html[data-font-style="serif"] body {
-  font-family: "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-}
-
-/* Ensure folder names, tree explorer items, and navigation chrome always stay crisp and legible in clean UI typography */
-html[data-font-style="serif"] .tree-label,
-html[data-font-style="serif"] .tree-label.folder-label,
-html[data-font-style="serif"] .tree-label.file-label,
-html[data-font-style="serif"] .shelf-title,
-html[data-font-style="serif"] .shelf-title-sub,
-html[data-font-style="serif"] .sidebar-title,
-html[data-font-style="serif"] .toggle-mode-btn,
-html[data-font-style="serif"] .primary-btn,
-html[data-font-style="serif"] .secondary-btn,
-html[data-font-style="serif"] .icon-btn,
-html[data-font-style="serif"] .app-subheader-search button,
-html[data-font-style="serif"] .tree-type-pill,
-html[data-font-style="serif"] .book-type-badge,
-html[data-font-style="serif"] .shelf-mini-btn,
-html[data-font-style="serif"] .drawer-header h3,
-html[data-font-style="serif"] .doc-title {
-  font-family: var(--app-font-family);
-}
-
 html[data-font-style="sans"],
 html[data-font-style="sans"] body {
   font-family: var(--app-font-family);

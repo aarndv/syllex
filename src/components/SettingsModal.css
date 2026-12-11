@@ -50,7 +50,7 @@ html[data-theme="light"] .settings-modal-card {
 .settings-modal-card .settings-modal-header h2 {
   margin: 0;
   color: var(--settings-text);
-  font-family: Georgia, serif;
+  font-family: var(--app-font-family);
   font-size: 1.3rem;
   line-height: 1.25;
 }
@@ -122,7 +122,7 @@ html[data-theme="light"] .settings-modal-card {
 .settings-page-heading h3 {
   margin: 0;
   color: var(--settings-text);
-  font-family: Georgia, serif;
+  font-family: var(--app-font-family);
   font-size: 1.13rem;
   line-height: 1.3;
 }
