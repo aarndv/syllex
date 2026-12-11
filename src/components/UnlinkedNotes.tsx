@@ -34,7 +34,7 @@ export function UnlinkedNotes({ nodes, initialHit, onClose }: { nodes: VaultNode
   async function relink() {
     if (!selected || !target) return;
     try {
-      await invoke("relink_companion_note", { id: selected.id, module: target });
+      await invoke("relink_companion_note", { id: selected.id, module: target.replace(/\\/g, "/") });
       setItems((current) => current.filter((item) => item.id !== selected.id));
       setSelected(null); setTarget(""); setError(null);
     } catch (failure) { setError(String(failure)); }

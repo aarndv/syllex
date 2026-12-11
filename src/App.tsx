@@ -747,7 +747,7 @@ function App({ startInVault = false }: { startInVault?: boolean }) {
           if (hit.source_type === "note" && hit.module) {
             const find = (nodes: VaultNode[]): VaultNode | undefined => {
               for (const node of nodes) {
-                if (node.relative_path === hit.module && node.node_type !== "Folder") return node;
+                if (node.relative_path.replace(/\\/g, "/") === hit.module && node.node_type !== "Folder") return node;
                 const child = find(node.children);
                 if (child) return child;
               }

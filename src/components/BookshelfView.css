@@ -401,7 +401,11 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
 
 /* Shelf Body & Books Row */
 .shelf-body {
-  padding: 1.5rem 1.25rem 0.5rem 1.25rem;
+  padding: 1.5rem 1.25rem 0.9rem 1.25rem;
+}
+
+.shelf-body > .shelf-wrapper + .shelf-wrapper {
+  margin-top: 0.75rem;
 }
 
 .books-row {
@@ -553,7 +557,7 @@ html[data-theme="light"] .shelf-order-error { color: #8a2525; }
 .book-spine-card:focus-within {
   transform: translateY(-8px) scale(1.03);
   border-color: var(--folder-hover-color, #059669);
-  box-shadow: -6px 12px 20px rgba(0, 0, 0, 0.4), 0 0 16px var(--folder-hover-color, rgba(5, 150, 105, 0.4));
+  box-shadow: -6px 12px 20px rgba(0, 0, 0, 0.35), 0 0 12px color-mix(in srgb, var(--folder-hover-color, rgba(5, 150, 105, 0.4)) 25%, transparent);
   z-index: 10;
 }
 

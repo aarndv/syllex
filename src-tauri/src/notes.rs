@@ -193,6 +193,7 @@ pub fn open(root: &Path, module: &str) -> Result<CompanionNote, String> {
         .ok_or("Could not find a free note identity")??;
     file.sync_all()
         .map_err(|e| format!("Could not sync new note: {e}"))?;
+    drop(file);
     let entry = Entry {
         id,
         module: module.into(),

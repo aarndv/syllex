@@ -126,10 +126,12 @@ export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, 
   const noteRef = useRef<Note | null>(null);
   noteRef.current = note;
 
+  const normalizedModule = useMemo(() => module.replace(/\\/g, "/"), [module]);
+
   useEffect(() => {
     let active = true;
     setNote(null); setError(null); setDraft(""); setSavedDraft(""); setPendingDraft(null); setRaw(!!initialSearch); setLinkMessage(null); setCanRebind(false);
-    invoke<Note>("open_companion_note", { module }).then((loaded) => {
+    invoke<Note>("open_companion_note", { module: normalizedModule }).then((loaded) => {
       if (!active) return;
       setNote(loaded); revisionRef.current = loaded.revision;
       setDraft(loaded.content); setSavedDraft(loaded.content); savedDraftRef.current = loaded.content;
@@ -139,7 +141,7 @@ export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, 
       setEditorVersion((value) => value + 1);
     }).catch((failure: unknown) => { if (active) setError(String(failure)); });
     return () => { active = false; };
-  }, [module, vaultRoot]);
+  }, [normalizedModule, vaultRoot]);
 
   useEffect(() => () => {
     const loaded = noteRef.current;
@@ -205,7 +207,7 @@ export function CompanionNote({ module, vaultRoot, currentPage, onNavigatePage, 
     if (!note) return;
     try {
       if (draftRef.current !== savedDraftRef.current && !await keepRecoveryCopy()) return;
-      const loaded = await invoke<Note>("open_companion_note", { module });
+      const loaded = await invoke<Note>("open_companion_note", { module: normalizedModule });
       setNote(loaded); revisionRef.current = loaded.revision;
       setDraft(loaded.content); setSavedDraft(loaded.content); savedDraftRef.current = loaded.content;
       clearRetainedDraft(retainedDraftKey(vaultRoot, loaded.id));

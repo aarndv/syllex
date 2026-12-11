@@ -292,11 +292,20 @@ fn note_root(app: &tauri::AppHandle) -> Result<String, String> {
     metadata::selected_vault(app)?.ok_or_else(|| "No vault is selected".to_string())
 }
 
+fn normalize_note_module(module: &str) -> String {
+    if cfg!(windows) {
+        module.replace('\\', "/")
+    } else {
+        module.to_string()
+    }
+}
+
 #[tauri::command]
 fn open_companion_note(
     app: tauri::AppHandle,
     module: String,
 ) -> Result<notes::CompanionNote, String> {
+    let module = normalize_note_module(&module);
     notes::open(std::path::Path::new(&note_root(&app)?), &module)
 }
 
@@ -340,6 +349,7 @@ fn relink_companion_note(
     id: String,
     module: String,
 ) -> Result<notes::CompanionNote, String> {
+    let module = normalize_note_module(&module);
     notes::relink(std::path::Path::new(&note_root(&app)?), &id, &module)
 }
 
